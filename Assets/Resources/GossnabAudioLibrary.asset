@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ac2693a42af534469d530b39440bf24, type: 3}
+  m_Name: GossnabAudioLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::Gossnab.GossnabAudioLibrary
+  mainMenu: {fileID: 8300000, guid: c2b0f36668d71494d8bad3ce41f6e98f, type: 3}
+  gameplayMusic:
+  - {fileID: 8300000, guid: d2653d7f7bca6a14bbcb0e8f90731dcd, type: 3}
+  - {fileID: 8300000, guid: 192192959e9c435428f685bdab56ee3c, type: 3}
+  - {fileID: 8300000, guid: 1be1381f45f3661429b3570a874f71fa, type: 3}
+  - {fileID: 8300000, guid: 220b3fd3dd37c5b4ea8868cb0c58a9b8, type: 3}
+  win: {fileID: 8300000, guid: dc3afa5c421abc344b63be625a1ca379, type: 3}
+  lose: {fileID: 8300000, guid: 298ede7dbb4a8da4db6dbc1b0a68bb39, type: 3}
+  footsteps:
+  - {fileID: 8300000, guid: b7f3de7245c3f15448ac3da0d2c198c9, type: 3}
+  - {fileID: 8300000, guid: 44dbe52a3db14bb41b417c17c12c8bce, type: 3}
+  - {fileID: 8300000, guid: 6cec7f7fc79dc42428eed9045e5e3939, type: 3}
+  - {fileID: 8300000, guid: 8bd5f80997e11774bad4a1ef9fa1ef3f, type: 3}
+  - {fileID: 8300000, guid: 06652343f4c7c3546aa896c260bc3ba5, type: 3}
+  uiClicks:
+  - {fileID: 8300000, guid: e211b4a5c8c1da043b0667166a0fde49, type: 3}
+  - {fileID: 8300000, guid: e011db3727dbe6a42bc20cca15701e23, type: 3}
+  - {fileID: 8300000, guid: 5f6fa1af3a7987741baa49b652e62dd4, type: 3}
+  - {fileID: 8300000, guid: b0370ca652462864fa1f8341616bd29c, type: 3}
+  delivered: {fileID: 8300000, guid: d2f4696c82561a14fb6ed67a41c68ebe, type: 3}
+  penalty: {fileID: 8300000, guid: 3f6e83dbf912f1544a8ab46240b84212, type: 3}
+  packageHitLow: {fileID: 8300000, guid: 17931d6fc0e3052459643fdb4e14a2a6, type: 3}
+  packageHitMedium: {fileID: 8300000, guid: 597572ffc2e5aed468b61298efd64c61, type: 3}
+  packageHitHard: {fileID: 8300000, guid: 7e0a946ecd8078f48969db8d52619867, type: 3}
+  glassBreak: {fileID: 8300000, guid: dc4e764a1637e514382999d03e8e9285, type: 3}
+  shopOpen: {fileID: 8300000, guid: 657cbee95cf01a245a4639d339e3f606, type: 3}
+  shopBuy: {fileID: 8300000, guid: 3fe08ba17a08d6b4b9774391faf4524b, type: 3}
+  alert: {fileID: 8300000, guid: ddc78c14057e83c4c844ebb2ce326a99, type: 3}
+  sleepSounds:
+  - {fileID: 8300000, guid: 8ebe7fab3c34b4a43ba5961cab3712fa, type: 3}
+  - {fileID: 8300000, guid: 3094bb99afa7b1b419bad1765ca8b1ce, type: 3}
+  - {fileID: 8300000, guid: c9171ee7851b9134e8038e580c2bc6f2, type: 3}
