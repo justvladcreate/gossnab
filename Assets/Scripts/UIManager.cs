@@ -148,7 +148,6 @@ namespace Gossnab
         private VisualElement _journalOverlay;
         private VisualElement _journalBody;
         private bool _journalOpen;
-        private int _guidePage;
 
         private VisualElement _endOverlay;
         private Label _endTitle;
@@ -1960,8 +1959,8 @@ namespace Gossnab
             window.style.backgroundColor = Paper;
             window.style.paddingLeft = 42;
             window.style.paddingRight = 30;
-            window.style.paddingTop = 22;
-            window.style.paddingBottom = 20;
+            window.style.paddingTop = 18;
+            window.style.paddingBottom = 16;
             window.style.overflow = Overflow.Hidden;
             window.style.borderTopWidth = 2;
             window.style.borderBottomWidth = 2;
@@ -2023,8 +2022,8 @@ namespace Gossnab
             var line = new VisualElement();
             line.style.height = 2;
             line.style.backgroundColor = PaperLine;
-            line.style.marginTop = 14;
-            line.style.marginBottom = 16;
+            line.style.marginTop = 10;
+            line.style.marginBottom = 12;
             window.Add(line);
 
             _journalBody = new VisualElement();
@@ -3066,44 +3065,46 @@ namespace Gossnab
             _journalBody.Clear();
             _journalBody.style.flexDirection = FlexDirection.Column;
 
-            var nav = new VisualElement();
-            nav.style.flexDirection = FlexDirection.Row;
-            nav.style.alignItems = Align.Center;
-            nav.style.marginBottom = 10;
-            _journalBody.Add(nav);
-
-            var prev = MakeButton("◀", new Color(0.18f, 0.15f, 0.1f), new Color(0.45f, 0.36f, 0.2f),
-                () => SetGuidePage(_guidePage - 1));
-            prev.style.width = 58;
-            prev.style.height = 38;
-            nav.Add(prev);
-
-            var pageLabel = Label("СТРАНИЦА " + (_guidePage + 1) + " / 2", 14, PaperMuted, true);
-            pageLabel.style.marginLeft = 14;
-            pageLabel.style.marginRight = 14;
-            nav.Add(pageLabel);
-
-            var next = MakeButton("▶", new Color(0.18f, 0.15f, 0.1f), new Color(0.45f, 0.36f, 0.2f),
-                () => SetGuidePage(_guidePage + 1));
-            next.style.width = 58;
-            next.style.height = 38;
-            nav.Add(next);
-
             var scroll = new ScrollView(ScrollViewMode.Vertical);
             scroll.style.flexGrow = 1;
             scroll.style.width = Length.Percent(100f);
             scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
             _journalBody.Add(scroll);
 
-            var content = new VisualElement();
-            content.style.paddingRight = 12;
-            scroll.Add(content);
+            var spread = new VisualElement();
+            spread.style.flexDirection = FlexDirection.Row;
+            spread.style.alignItems = Align.FlexStart;
+            spread.style.width = Length.Percent(100f);
+            spread.style.paddingRight = 12;
+            scroll.Add(spread);
 
-            if (_guidePage == 0)
-            {
+            var leftPage = new VisualElement();
+            leftPage.style.flexGrow = 1;
+            leftPage.style.flexShrink = 1;
+            leftPage.style.flexBasis = 0f;
+            leftPage.style.minWidth = 0;
+            leftPage.style.paddingRight = 26;
+            spread.Add(leftPage);
+
+            var divider = new VisualElement();
+            divider.style.width = 2;
+            divider.style.backgroundColor = PaperLine;
+            divider.style.marginRight = 26;
+            divider.style.alignSelf = Align.Stretch;
+            spread.Add(divider);
+
+            var rightPage = new VisualElement();
+            rightPage.style.flexGrow = 1;
+            rightPage.style.flexShrink = 1;
+            rightPage.style.flexBasis = 0f;
+            rightPage.style.minWidth = 0;
+            spread.Add(rightPage);
+
+            var content = leftPage;
+            content.Add(Label("СТРАНИЦА 1", 11, PaperMuted, true));
                 content.Add(Label("ЗНАЧКИ", 24, PaperInk, true));
-                var intro = Label("Короткая расшифровка того, что напечатано на бирке и в карточке товара.",
-                    14, PaperMuted);
+                var intro = Label("Расшифровка значков на бирке и в карточке товара.",
+                    12, PaperMuted);
                 intro.style.whiteSpace = WhiteSpace.Normal;
                 intro.style.marginBottom = 10;
                 content.Add(intro);
@@ -3131,24 +3132,12 @@ namespace Gossnab
                 AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Premium), new Color(0.65f, 0.48f, 0.1f),
                     "Премиум. Срочный заказ с отдельным таймером.");
 
-                content.Add(Label("РИСКИ", 24, PaperInk, true));
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
-                    "Контрабанда на ленте: " + Mathf.RoundToInt(_game.EffectiveContrabandRisk * 100f) + "%.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Valuable), new Color(0.2f, 0.7f, 0.6f),
-                    "Кража ценного: " + Mathf.RoundToInt(_game.ValuableTheftChance * 100f) +
-                    "%, обычного: " + Mathf.RoundToInt(_game.RegularTheftChance * 100f) + "%. Риск растёт с каждой кражей.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Heavy), new Color(0.8f, 0.48f, 0.1f),
-                    "Травма спины: 5% за секунду, урон " + Mathf.RoundToInt(_game.HeavyInjuryDamage) + " HP.");
-                AddLegendRow(content, IconFactory.ShopKey("pills"), new Color(0.9f, 0.4f, 0.45f),
-                    "Ошибки: " + _game.Errors + " / " + _game.MaxErrors + ". Штрафы: ×" +
-                    _game.FineMultiplier.ToString("0.00") + ".");
-            }
-            else
-            {
+            content = rightPage;
+            content.Add(Label("СТРАНИЦА 2", 11, PaperMuted, true));
                 content.Add(Label("УСЛУГИ", 24, PaperInk, true));
-                var intro = Label("Что можно купить и как это помогает в смене.", 14, PaperMuted);
-                intro.style.marginBottom = 10;
-                content.Add(intro);
+                var servicesIntro = Label("Что можно купить и как это помогает в смене.", 12, PaperMuted);
+                servicesIntro.style.marginBottom = 10;
+                content.Add(servicesIntro);
 
                 AddLegendRow(content, IconFactory.ShopKey("colleague"), new Color(0.7f, 0.6f, 1f),
                     "Коля: " + GossnabText.Money(_game.ColleaguePrice) + ". " +
@@ -3173,6 +3162,18 @@ namespace Gossnab
                 AddLegendRow(content, IconFactory.ShopKey("phone"), new Color(0.45f, 0.9f, 0.85f),
                     "Телефон добавляет 30% времени на премиум-заказ.");
 
+                content.Add(Label("РИСКИ", 24, PaperInk, true));
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
+                    "Контрабанда на ленте: " + Mathf.RoundToInt(_game.EffectiveContrabandRisk * 100f) + "%.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Valuable), new Color(0.2f, 0.7f, 0.6f),
+                    "Кража ценного: " + Mathf.RoundToInt(_game.ValuableTheftChance * 100f) +
+                    "%, обычного: " + Mathf.RoundToInt(_game.RegularTheftChance * 100f) + "%. Риск растёт с каждой кражей.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Heavy), new Color(0.8f, 0.48f, 0.1f),
+                    "Травма спины: 5% за секунду, урон " + Mathf.RoundToInt(_game.HeavyInjuryDamage) + " HP.");
+                AddLegendRow(content, IconFactory.ShopKey("pills"), new Color(0.9f, 0.4f, 0.45f),
+                    "Ошибки: " + _game.Errors + " / " + _game.MaxErrors + ". Штрафы: ×" +
+                    _game.FineMultiplier.ToString("0.00") + ".");
+
                 if (_game.PvzActive)
                 {
                     content.Add(Label("ПВЗ", 24, PaperInk, true));
@@ -3183,13 +3184,6 @@ namespace Gossnab
                     AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
                         "Контрабанда в ПВЗ может привести к увольнению.");
                 }
-            }
-        }
-
-        private void SetGuidePage(int page)
-        {
-            _guidePage = Mathf.Clamp(page, 0, 1);
-            BuildGuidePages();
         }
 
         private void BuildGuideContent()
@@ -3314,18 +3308,18 @@ namespace Gossnab
             row.style.flexDirection = FlexDirection.Row;
             row.style.alignItems = Align.Center;
             row.style.width = Length.Percent(100f);
-            row.style.marginTop = 6;
+            row.style.marginTop = 2;
             parent.Add(row);
 
-            var b = MakeIconBadge(badge, 48, color);
+            var b = MakeIconBadge(badge, 34, color);
             row.Add(b);
 
-            var label = Label(text, 12, PaperMuted);
+            var label = Label(text, 11, PaperMuted);
             label.style.whiteSpace = WhiteSpace.Normal;
             label.style.flexGrow = 1;
             label.style.flexShrink = 1;
             label.style.minWidth = 0;
-            label.style.marginLeft = 10;
+            label.style.marginLeft = 8;
             row.Add(label);
         }
 
