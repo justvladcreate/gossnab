@@ -17,6 +17,13 @@ namespace Gossnab
         public bool CarryGravityEnabled { get { return _rigidbody != null && _rigidbody.useGravity; } }
         public Rigidbody Body { get { return _rigidbody; } }
 
+        public bool IsScanned { get; private set; }
+
+        public void MarkScanned()
+        {
+            IsScanned = true;
+        }
+
         public void SetCarryCollider(bool enabled)
         {
             if (_collider != null) _collider.enabled = enabled;
@@ -170,6 +177,10 @@ namespace Gossnab
                 IconFactory.SectionKey(Info.Section),
                 IconFactory.TraitKey(Info.Trait)
             };
+            if (Info.HasSecondaryTrait)
+            {
+                iconKeys.Add(IconFactory.TraitKey(Info.SecondaryTrait));
+            }
 
             for (int i = 0; i < iconKeys.Count; i++)
             {
@@ -309,7 +320,7 @@ namespace Gossnab
                 _premiumBeam.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
 
-            if (Info.Trait == CargoTrait.Radioactive)
+            if (Info.HasTrait(CargoTrait.Radioactive))
             {
                 var lightGo = new GameObject("RADIO_GLOW");
                 lightGo.transform.SetParent(transform, false);
@@ -331,7 +342,7 @@ namespace Gossnab
                 glow.GetComponent<MeshRenderer>().sharedMaterial = mat;
             }
 
-            if (Info.Trait == CargoTrait.Contraband)
+            if (Info.HasTrait(CargoTrait.Contraband))
             {
                 var strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 strip.name = "RISK_STRIPE";
@@ -667,13 +678,21 @@ namespace Gossnab
                 if (Game != null && Game.Audio != null) Game.Audio.PlayPackageImpact(impact, transform.position);
             }
             if (impact < 3.6f) return;
-            if (Info.Trait != CargoTrait.Glass && Info.Trait != CargoTrait.Fragile) return;
+            if (Info.Trait == CargoTrait.Premium && Game != null)
+            {
+                Game.HandlePremiumImpact(this, impact);
+            }
+            if (Info.Trait != CargoTrait.Glass && Info.Trait != CargoTrait.Fragile &&
+                !Info.HasSecondaryTrait) return;
+            bool isGlass = Info.HasTrait(CargoTrait.Glass);
+            bool isFragile = Info.HasTrait(CargoTrait.Fragile);
+            if (!isGlass && !isFragile) return;
 
             float chance = Mathf.Clamp01(0.18f + (impact - 3.6f) * 0.085f) * Game.BreakChanceMultiplier;
             if (Random.value > chance) return;
 
             _lastBreakFx = Time.time;
-            if (Info.Trait == CargoTrait.Glass)
+            if (isGlass)
             {
                 Game.HandleGlassBroken(this);
             }

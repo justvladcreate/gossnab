@@ -6,7 +6,9 @@ namespace Gossnab
     public class GossnabAudioLibrary : ScriptableObject
     {
         public AudioClip mainMenu;
+        public AudioClip[] startGameMusic;
         public AudioClip[] gameplayMusic;
+        public AudioClip[] endGameMusic;
         public AudioClip win;
         public AudioClip lose;
         public AudioClip[] footsteps;
@@ -20,6 +22,8 @@ namespace Gossnab
         public AudioClip shopOpen;
         public AudioClip shopBuy;
         public AudioClip alert;
+        public AudioClip newPackage;
+        public AudioClip newPremiumPackage;
         public AudioClip[] sleepSounds;
     }
 }

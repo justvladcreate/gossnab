@@ -4,6 +4,13 @@ using UnityEngine;
 
 namespace Gossnab
 {
+    public enum Difficulty
+    {
+        Easy,
+        Normal,
+        Hard
+    }
+
     public enum PackageSection
     {
         Oversized,
@@ -20,7 +27,8 @@ namespace Gossnab
         Fragile,
         Radioactive,
         Contraband,
-        Premium
+        Premium,
+        Valuable
     }
 
     public class PackageInfo
@@ -29,11 +37,68 @@ namespace Gossnab
         public string RackCode;
         public PackageSection Section;
         public CargoTrait Trait;
+        public CargoTrait SecondaryTrait = CargoTrait.Normal;
         public float Weight;
         public string Content;
         public List<string> ExtraStickers = new List<string>();
         public bool Damaged;
         public bool IsPremiumTarget;
+        public int ValuableReward;
+
+        public bool HasSecondaryTrait { get { return SecondaryTrait != CargoTrait.Normal; } }
+
+        public bool HasTrait(CargoTrait trait)
+        {
+            return Trait == trait || SecondaryTrait == trait;
+        }
+
+        public string SecondaryTraitName
+        {
+            get { return TraitNameOf(SecondaryTrait); }
+        }
+
+        public Color SecondaryTraitColor
+        {
+            get { return TraitColorOf(SecondaryTrait); }
+        }
+
+        public string TraitNameFull
+        {
+            get
+            {
+                return HasSecondaryTrait ? TraitName + " + " + SecondaryTraitName : TraitName;
+            }
+        }
+
+        private static string TraitNameOf(CargoTrait trait)
+        {
+            switch (trait)
+            {
+                case CargoTrait.Heavy: return "ТЯЖЁЛЫЙ";
+                case CargoTrait.Glass: return "СТЕКЛО";
+                case CargoTrait.Fragile: return "ХРУПКИЙ";
+                case CargoTrait.Radioactive: return "РАДИАЦИЯ";
+                case CargoTrait.Contraband: return "ОПАСНЫЙ";
+                case CargoTrait.Premium: return "ПРЕМИУМ";
+                case CargoTrait.Valuable: return "ЦЕННАЯ";
+                default: return "ОБЫЧНЫЙ";
+            }
+        }
+
+        private static Color TraitColorOf(CargoTrait trait)
+        {
+            switch (trait)
+            {
+                case CargoTrait.Heavy: return new Color(1f, 0.6f, 0.2f);
+                case CargoTrait.Glass: return new Color(0.45f, 0.85f, 1f);
+                case CargoTrait.Fragile: return new Color(1f, 0.75f, 0.35f);
+                case CargoTrait.Radioactive: return new Color(0.55f, 1f, 0.3f);
+                case CargoTrait.Contraband: return new Color(1f, 0.28f, 0.32f);
+                case CargoTrait.Premium: return new Color(1f, 0.84f, 0.25f);
+                case CargoTrait.Valuable: return new Color(0.35f, 0.95f, 0.78f);
+                default: return new Color(0.75f, 0.8f, 0.85f);
+            }
+        }
 
         public string SectionName
         {
@@ -75,6 +140,7 @@ namespace Gossnab
                     case CargoTrait.Radioactive: return "РАДИАЦИЯ";
                     case CargoTrait.Contraband: return "ОПАСНЫЙ";
                     case CargoTrait.Premium: return "ПРЕМИУМ";
+                    case CargoTrait.Valuable: return "ЦЕННАЯ";
                     default: return "ОБЫЧНЫЙ";
                 }
             }
@@ -92,6 +158,7 @@ namespace Gossnab
                     case CargoTrait.Radioactive: return "РАДИОАКТИВНЫЙ";
                     case CargoTrait.Contraband: return "ОПАСНЫЙ";
                     case CargoTrait.Premium: return "ПРЕМИУМ";
+                    case CargoTrait.Valuable: return "ЦЕННУЮ";
                     default: return "ОБЫЧНЫЙ";
                 }
             }
@@ -123,6 +190,7 @@ namespace Gossnab
                     case CargoTrait.Radioactive: return new Color(0.55f, 1f, 0.3f);
                     case CargoTrait.Contraband: return new Color(1f, 0.28f, 0.32f);
                     case CargoTrait.Premium: return new Color(1f, 0.84f, 0.25f);
+                    case CargoTrait.Valuable: return new Color(0.35f, 0.95f, 0.78f);
                     default: return new Color(0.75f, 0.8f, 0.85f);
                 }
             }
@@ -135,7 +203,7 @@ namespace Gossnab
                 switch (Trait)
                 {
                     case CargoTrait.Heavy:
-                        return "Тяжёлая посылка сильно замедляет. Без рохли постепенно отнимает здоровье. Помочь может коллега из магазина.";
+                        return "Тяжёлая посылка сильно замедляет. Каждую секунду есть 5% шанс надорвать спину и потерять 40 здоровья. Рохля или помощь Коли спасают.";
                     case CargoTrait.Glass:
                         return "Стекло бьётся от удара о стену или неаккуратного броска. Ущерб вычтут из зарплаты. Кепка уменьшает шанс.";
                     case CargoTrait.Fragile:
@@ -143,9 +211,11 @@ namespace Gossnab
                     case CargoTrait.Radioactive:
                         return "Пока посылка в руках, радиация отнимает здоровье. Купите ХБЗ — с ним переноска безопасна.";
                     case CargoTrait.Contraband:
-                        return "Опасный груз. На ленте есть шанс, что контрабанду найдут и вас уволят. Если повезёт — оплата x4. Риск растёт после каждой удачи. Можно выбросить в мусор.";
+                        return "Опасный груз. На ленте есть шанс, что контрабанду найдут и вас уволят. Если повезёт — оплата x4. Риск растёт после каждой удачи. Можно выбросить в мусор, но денег за это не дадут.";
                     case CargoTrait.Premium:
                         return "Срочный премиум-заказ. Его нужно доставить до конца отдельного таймера. Телефон в магазине добавляет 30% времени.";
+                    case CargoTrait.Valuable:
+                        return "Ценные вещи внутри. При утилизации вы забираете содержимое, но рискуете получить штраф за потерянный заказ.";
                     default:
                         return "Обычная посылка без особых рисков. Следите за весом и таймером.";
                 }

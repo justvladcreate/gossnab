@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
 
 namespace Gossnab
 {
@@ -25,7 +26,8 @@ namespace Gossnab
         private float _verticalVelocity;
         private Package _carried;
         private float _carryTime;
-        private float _heavyStrain;
+        private float _heavyInjuryTimer;
+        private bool _crouching;
         private float _bobTime;
         private float _radiationFlashTimer;
         private Vector3 _cameraLocalBase;
@@ -36,6 +38,7 @@ namespace Gossnab
         private bool _hasCarrySample;
         private float _footstepTimer;
         private float _carryFatigue;
+        private float _staminaRegenDelay;
         private float _shakeStrength;
         private float _shakeSeed;
         private int _skipLookFrames;
@@ -48,6 +51,8 @@ namespace Gossnab
         private float _extractDistance;
         private bool _extractCollisionRestored = true;
         private readonly RaycastHit[] _markerHits = new RaycastHit[8];
+        private readonly Collider[] _exitHits = new Collider[12];
+        private Vector3 _lastSafePlayerPosition;
 
         public void Setup(GameManager game)
         {
@@ -75,6 +80,8 @@ namespace Gossnab
             PlayerCamera.clearFlags = CameraClearFlags.SolidColor;
             PlayerCamera.backgroundColor = new Color(0.09f, 0.12f, 0.16f);
             camGo.AddComponent<AudioListener>();
+            var cameraData = PlayerCamera.GetUniversalAdditionalCameraData();
+            if (cameraData != null) cameraData.renderPostProcessing = true;
             _cameraLocalBase = camGo.transform.localPosition;
 
             var markerGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -104,6 +111,7 @@ namespace Gossnab
             _yaw = transform.eulerAngles.y;
             _pitch = 0f;
             _shakeSeed = Random.Range(0f, 100f);
+            _lastSafePlayerPosition = transform.position;
         }
 
         private void Update()
@@ -134,6 +142,11 @@ namespace Gossnab
             {
                 _wasBlocked = false;
                 _skipLookFrames = 2;
+            }
+
+            if (_activeEquipment == null && _controller != null && _controller.isGrounded)
+            {
+                _lastSafePlayerPosition = transform.position;
             }
 
             Look();
@@ -211,7 +224,9 @@ namespace Gossnab
         private void UpdateActiveEquipment()
         {
             if (_activeEquipment == null) return;
-            Vector3 target = transform.position + transform.forward * (_activeEquipment.Type == EquipmentType.Ladder ? 0.9f : 1.6f);
+            float forward = _activeEquipment.Type == EquipmentType.Ladder ? 0.9f
+                : _activeEquipment.Type == EquipmentType.Forklift ? 0f : 1.6f;
+            Vector3 target = transform.position + transform.forward * forward;
             target.y = 0.06f;
             _activeEquipment.Follow(target, Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
         }
@@ -252,16 +267,26 @@ namespace Gossnab
             Vector3 move = transform.right * x + transform.forward * z;
             if (move.sqrMagnitude > 1f) move.Normalize();
 
-            float speed = 4.35f * Game.SpeedMultiplier;
-            if (_carried != null)
+            bool driving = _activeEquipment != null && _activeEquipment.Type == EquipmentType.Forklift;
+            bool crouch = !driving && Game.HasSneakers &&
+                          (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.rightCtrlKey.isPressed);
+            if (crouch != _crouching) SetCrouch(crouch);
+            bool run = !driving && Game.HasSneakers && !crouch && Game.Stamina > 0.5f &&
+                       (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
+
+            float speed = driving ? (Game.HasForkliftUpgrade ? 9.5f : 5.9f) * Game.SpeedMultiplier : 4.35f * Game.SpeedMultiplier;
+            if (Game.HerniaActive) speed *= 0.5f;
+            if (!driving && _carried != null)
             {
                 var info = _carried.Info;
-                bool heavy = info.Trait == CargoTrait.Heavy || info.Weight >= 28f;
                 float weightFactor = 1f - Mathf.Clamp01(info.Weight / 78f) * 0.58f;
                 speed *= Mathf.Clamp(weightFactor, 0.34f, 1f);
                 speed *= 1f - _carryFatigue * 0.16f;
                 if (info.Section == PackageSection.Oversized) speed *= 0.18f;
+                if (Game.Stamina <= 0.5f) speed *= 0.68f;
             }
+            if (crouch) speed *= 0.55f;
+            else if (run) speed *= 1.55f;
 
             if (_controller.isGrounded)
             {
@@ -272,11 +297,48 @@ namespace Gossnab
                 _verticalVelocity -= 24f * Time.deltaTime;
             }
 
+            Vector3 beforeMove = transform.position;
             Vector3 velocity = move * speed;
             velocity.y = _verticalVelocity;
             _controller.Move(velocity * Time.deltaTime);
 
-            if (move.sqrMagnitude > 0.01f && _controller.isGrounded)
+            float traveled = Vector3.Distance(beforeMove, transform.position);
+            bool moving = move.sqrMagnitude > 0.01f && traveled > 0.002f;
+            if (driving)
+            {
+                Game.RegenStamina(16f * Time.deltaTime);
+                _staminaRegenDelay = 0f;
+            }
+            else if (_carried != null && moving)
+            {
+                Game.DrainStamina((1.05f + _carried.Info.Weight * 0.12f) * traveled +
+                                  (run ? 4f * Time.deltaTime : 0f));
+                _staminaRegenDelay = 1.1f;
+            }
+            else if (run && moving)
+            {
+                Game.DrainStamina(15f * Time.deltaTime);
+                _staminaRegenDelay = 1.1f;
+            }
+            else
+            {
+                if (_staminaRegenDelay > 0f)
+                {
+                    _staminaRegenDelay -= Time.deltaTime;
+                }
+                else if (_carried == null)
+                {
+                    Game.RegenStamina(11f * Time.deltaTime);
+                }
+            }
+
+            if (_carried != null && Game.Stamina <= 0.01f)
+            {
+                Game.UI.ShowToast("Руки устали — груз выпал", new Color(1f, 0.65f, 0.4f), 3f);
+                DropCarried();
+            }
+
+            if (moving && _controller.isGrounded)
             {
                 _footstepTimer -= Time.deltaTime;
                 if (_footstepTimer <= 0f)
@@ -288,7 +350,10 @@ namespace Gossnab
                 float bob = Mathf.Sin(_bobTime) * 0.025f;
                 if (PlayerCamera != null)
                 {
-                    PlayerCamera.transform.localPosition = _cameraLocalBase + Vector3.up * bob;
+                    Vector3 camBase = driving
+                        ? new Vector3(_cameraLocalBase.x, 1.72f, _cameraLocalBase.z)
+                        : _cameraLocalBase;
+                    PlayerCamera.transform.localPosition = camBase + Vector3.up * bob;
                 }
             }
             else
@@ -296,10 +361,26 @@ namespace Gossnab
                 _footstepTimer = 0.08f;
                 if (PlayerCamera != null)
                 {
+                    Vector3 camBase = driving
+                        ? new Vector3(_cameraLocalBase.x, 1.72f, _cameraLocalBase.z)
+                        : _cameraLocalBase;
                     PlayerCamera.transform.localPosition = Vector3.Lerp(PlayerCamera.transform.localPosition,
-                        _cameraLocalBase, Time.deltaTime * 9f);
+                        camBase, Time.deltaTime * 9f);
                 }
             }
+        }
+
+        private void SetCrouch(bool crouch)
+        {
+            _crouching = crouch;
+            float height = crouch ? 1.15f : 1.75f;
+            if (_controller != null)
+            {
+                _controller.height = height;
+                _controller.center = new Vector3(0f, height * 0.5f, 0f);
+            }
+            _cameraLocalBase = new Vector3(0f, crouch ? 1.05f : 1.62f, 0f);
+            if (PlayerCamera != null) PlayerCamera.transform.localPosition = _cameraLocalBase;
         }
 
         private void CarriedEffects()
@@ -307,7 +388,7 @@ namespace Gossnab
             if (_carried == null)
             {
                 _carryTime = 0f;
-                _heavyStrain = 0f;
+                _heavyInjuryTimer = 0f;
                 _radiationFlashTimer = 0f;
                 _carryFatigue = Mathf.MoveTowards(_carryFatigue, 0f, Time.deltaTime * 0.065f);
                 return;
@@ -324,14 +405,22 @@ namespace Gossnab
             float weight01 = Mathf.Clamp01(info.Weight / 55f);
             _carryFatigue = Mathf.Clamp01(_carryFatigue + Time.deltaTime * (0.01f + weight01 * 0.042f));
 
-            bool heavy = info.Trait == CargoTrait.Heavy || info.Weight >= 28f;
-            if (heavy && _carryTime > 4f)
+            bool heavy = info.HasTrait(CargoTrait.Heavy);
+            if (heavy)
             {
-                _heavyStrain += Time.deltaTime;
-                Game.ApplyHeavyStrain(Time.deltaTime);
+                _heavyInjuryTimer += Time.deltaTime;
+                while (_heavyInjuryTimer >= 1f)
+                {
+                    _heavyInjuryTimer -= 1f;
+                    if (Random.value < 0.05f) Game.ApplyHeavyBackInjury();
+                }
+            }
+            else
+            {
+                _heavyInjuryTimer = 0f;
             }
 
-            if (info.Trait == CargoTrait.Radioactive && !Game.HasHazmat)
+            if (info.HasTrait(CargoTrait.Radioactive) && !Game.HasHazmat)
             {
                 Game.ApplyRadiation(Time.deltaTime);
                 _radiationFlashTimer -= Time.deltaTime;
@@ -424,12 +513,106 @@ namespace Gossnab
 
             bool nearShop = IsNear(Game.World.ShopPoint, 3.3f);
             bool nearTrash = IsNear(Game.World.TrashPoint, 2.8f);
+            bool nearPvz = Game.PvzActive && Game.World.PvzRoot != null &&
+                           IsNear(Game.World.PvzPoint, 3.2f);
+            bool nearColleague = !Game.KolyFired && Game.Colleague != null &&
+                                 IsNear(Game.Colleague.transform.position, 3.4f);
             var mouse = Mouse.current;
             bool ePressed = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
-            EquipmentObject nearEquipment = Game.GetNearestEquipment(transform.position, 3.6f);
+            EquipmentObject nearEquipment = Game.GetNearestEquipment(transform.position, 2.8f);
 
             if (_activeEquipment != null)
             {
+                if (nearPvz && _activeEquipment.Cargo != null && Game.PvzOrder != null &&
+                    _activeEquipment.Cargo == Game.PvzOrder.Target)
+                {
+                    SetPrompt("[E] Отдать заказ в ПВЗ");
+                    if (ePressed)
+                    {
+                        var cargo = _activeEquipment.Cargo;
+                        _activeEquipment.Cargo = null;
+                        cargo.DetachFromEquipment();
+                        Game.CompletePvzOrder(cargo);
+                        return;
+                    }
+                    Game.UI.SetCrosshairActive(true);
+                    return;
+                }
+
+                if (_activeEquipment.Cargo != null && nearTrash)
+                {
+                    SetPrompt("[E] Выбросить груз в мусор");
+                    if (ePressed)
+                    {
+                        _activeEquipment.DisposeCargo();
+                        return;
+                    }
+                    Game.UI.SetCrosshairActive(true);
+                    return;
+                }
+
+                if (_activeEquipment.Type == EquipmentType.Forklift)
+                {
+                    bool forkliftNearBelt = EquipmentNearBelt(_activeEquipment);
+                    if (_activeEquipment.Cargo != null)
+                    {
+                        if (forkliftNearBelt)
+                        {
+                            SetPrompt("[E] Снять груз на ленту");
+                            if (ePressed)
+                            {
+                                _activeEquipment.UnloadToBelt();
+                                return;
+                            }
+                        }
+                        else
+                        {
+                            SetPrompt("[ЛКМ] Взять груз в руки   ·   [E] Выйти из погрузчика");
+                            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                            {
+                                var cargoEquipment = _activeEquipment;
+                                if (TakeCargoFromEquipment(cargoEquipment))
+                                {
+                                    ExitActiveEquipment();
+                                    return;
+                                }
+                            }
+                            if (ePressed)
+                            {
+                                ExitActiveEquipment();
+                                return;
+                            }
+                        }
+                    }
+                    else if (rayPackage != null && !rayPackage.OnEquipment && !rayPackage.IsOnConveyor)
+                    {
+                        if (Game.IsRackAwaitingCount(rayPackage.Info.RackCode))
+                        {
+                            SetPrompt("Сначала пересчитайте товар на опечатанном стеллаже");
+                        }
+                        else
+                        {
+                            SetPrompt("[E] Погрузить посылку #" + rayPackage.Info.Number);
+                            if (ePressed)
+                            {
+                                _activeEquipment.Load(rayPackage);
+                                return;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        SetPrompt("[E] Выйти из погрузчика");
+                        if (ePressed)
+                        {
+                            ExitActiveEquipment();
+                            return;
+                        }
+                    }
+                    Game.UI.SetCrosshairActive(true);
+                    return;
+                }
+
                 bool nearBelt = EquipmentNearBelt(_activeEquipment);
                 if (_activeEquipment.Cargo != null && nearBelt)
                 {
@@ -437,6 +620,27 @@ namespace Gossnab
                     if (ePressed)
                     {
                         _activeEquipment.UnloadToBelt();
+                        return;
+                    }
+                }
+                else if (_activeEquipment.Cargo != null)
+                {
+                    SetPrompt("[ЛКМ] Взять груз в руки   ·   [E] Отпустить " + _activeEquipment.DisplayName);
+                    if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                    {
+                        var cargoEquipment = _activeEquipment;
+                        if (TakeCargoFromEquipment(cargoEquipment))
+                        {
+                            _activeEquipment = null;
+                            cargoEquipment.SetControlled(false);
+                            return;
+                        }
+                    }
+                    if (ePressed)
+                    {
+                        var equipment = _activeEquipment;
+                        _activeEquipment = null;
+                        equipment.SetControlled(false);
                         return;
                     }
                 }
@@ -457,10 +661,29 @@ namespace Gossnab
 
             if (_carried != null)
             {
+                if (nearPvz && Game.PvzOrder != null && _carried == Game.PvzOrder.Target)
+                {
+                    SetPrompt(WithScanPrompt("[E] Отдать заказ в ПВЗ"));
+                    if (ePressed)
+                    {
+                        var package = _carried;
+                        _carried = null;
+                        Game.CompletePvzOrder(package);
+                        return;
+                    }
+                }
+
+                if (Game.ScannerSystemActive && Game.ScannerOwned && !Game.AutoScannerOwned &&
+                    !_carried.IsScanned && Mouse.current != null &&
+                    Mouse.current.rightButton.wasPressedThisFrame)
+                {
+                    Game.ScanPackage(_carried);
+                }
+
                 EquipmentObject compatible = FindCompatibleEquipment(_carried);
                 if (compatible != null)
                 {
-                    SetPrompt("[E] Погрузить на " + compatible.DisplayName);
+                    SetPrompt(WithScanPrompt("[E] Погрузить на " + compatible.DisplayName));
                     if (ePressed)
                     {
                         if (compatible.Load(_carried)) _carried = null;
@@ -469,7 +692,7 @@ namespace Gossnab
                 }
                 else if (nearTrash)
                 {
-                    SetPrompt("[E] Выбросить в мусор");
+                    SetPrompt(WithScanPrompt("[E] Выбросить в мусор"));
                     if (ePressed)
                     {
                         if (Game.DisposePackage(_carried)) _carried = null;
@@ -478,11 +701,11 @@ namespace Gossnab
                 }
                 else if (IsCarriedOverBelt(_carried))
                 {
-                    SetPrompt("[ЛКМ] Положить на ленту");
+                    SetPrompt(WithScanPrompt("[ЛКМ] Положить на ленту"));
                 }
                 else
                 {
-                    SetPrompt("[ЛКМ] Отпустить");
+                    SetPrompt(WithScanPrompt("[ЛКМ] Отпустить"));
                 }
 
                 if (mouse == null || !mouse.leftButton.isPressed)
@@ -509,23 +732,82 @@ namespace Gossnab
                 Game.UI.SetCrosshairActive(true);
                 return;
             }
+            else if (rayPackage != null)
+            {
+                if (Game.IsRackAwaitingCount(rayPackage.Info.RackCode))
+                {
+                    SetPrompt("[ЛКМ] Пересчитать посылку #" + rayPackage.Info.Number);
+                    if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                    {
+                        Game.CountRackPackage(rayPackage);
+                        return;
+                    }
+                }
+                else
+                {
+                    SetPrompt("[ЛКМ] Взять посылку #" + rayPackage.Info.Number);
+                    if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                    {
+                        PickUp(rayPackage);
+                        return;
+                    }
+                }
+            }
             else if (nearEquipment != null)
             {
-                SetPrompt("[E] Взять управление: " + nearEquipment.DisplayName);
+                if (nearEquipment.Cargo != null)
+                {
+                    SetPrompt("[ЛКМ] Снять груз с " + nearEquipment.DisplayName +
+                              "   ·   [E] Взять управление");
+                    if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                    {
+                        if (TakeCargoFromEquipment(nearEquipment)) return;
+                    }
+                }
+                else
+                {
+                    SetPrompt("[E] Взять управление: " + nearEquipment.DisplayName);
+                }
                 if (ePressed)
                 {
                     _activeEquipment = nearEquipment;
+                    if (nearEquipment.Type == EquipmentType.Forklift)
+                    {
+                        nearEquipment.transform.position =
+                            new Vector3(transform.position.x, 0.06f, transform.position.z);
+                        nearEquipment.transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+                    }
                     _activeEquipment.SetControlled(true);
                     return;
                 }
             }
-            else if (rayPackage != null)
+            else if (nearColleague)
             {
-                SetPrompt("[ЛКМ] Взять посылку #" + rayPackage.Info.Number);
-                if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                bool canHelp = Game.CanKolyHelpCurrentOrder();
+                if (Game.Colleague.OnBreak)
                 {
-                    PickUp(rayPackage);
-                    return;
+                    SetPrompt("Коля на перерыве — ещё " + Mathf.CeilToInt(Game.Colleague.BreakTimeLeft) + " с");
+                }
+                else if (Game.Colleague.Busy)
+                {
+                    SetPrompt("Коля уже несёт заказ");
+                }
+                else if (canHelp)
+                {
+                    SetPrompt("[E] Попросить Колю помочь — " + GossnabText.Money(Game.ColleaguePrice));
+                    if (ePressed)
+                    {
+                        Game.TryHireColleague();
+                        return;
+                    }
+                }
+                else
+                {
+                    SetPrompt(Game.CurrentOrderIsContraband()
+                        ? "Коля не берёт контрабанду"
+                        : Game.KolyAcceptsAnyGoods
+                            ? "Коля ждёт активный заказ"
+                            : "Коля поможет только с тяжёлым или крупногабаритным грузом");
                 }
             }
             else if (nearShop)
@@ -552,13 +834,88 @@ namespace Gossnab
             }
 
             Game.UI.SetCrosshairActive(rayPackage != null || conveyor != null || nearShop ||
-                                       nearEquipment != null || CanDeployLadder() ||
+                                       nearEquipment != null || nearColleague || CanDeployLadder() ||
                                        (nearTrash && _carried != null));
         }
 
-        private bool CanDeployLadder()
+        private void ExitActiveEquipment()
         {
-            if (Game == null || !Game.HasLadder || Game.IsLadderDeployed || Game.Conveyor == null)
+            var equipment = _activeEquipment;
+            _activeEquipment = null;
+            if (equipment == null) return;
+
+            if (equipment.Type == EquipmentType.Forklift && _controller != null)
+            {
+                Vector3 center = equipment.transform.position;
+                Vector3 exit = center;
+                bool found = false;
+                Vector3[] directions =
+                {
+                    equipment.transform.right, -equipment.transform.right,
+                    -equipment.transform.forward, equipment.transform.forward
+                };
+                float[] distances = { 1.9f, 2.4f };
+                for (int d = 0; d < distances.Length && !found; d++)
+                {
+                    for (int i = 0; i < directions.Length; i++)
+                    {
+                        Vector3 candidate = center + directions[i] * distances[d];
+                        candidate.y = transform.position.y;
+                        if (Game.World != null)
+                        {
+                            Bounds b = Game.World.WarehouseBounds;
+                            candidate.x = Mathf.Clamp(candidate.x, b.min.x + 1f, b.max.x - 1f);
+                            candidate.z = Mathf.Clamp(candidate.z, b.min.z + 1f, b.max.z - 1f);
+                        }
+                        if (IsExitClear(candidate))
+                        {
+                            exit = candidate;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!found)
+                {
+                    exit = _lastSafePlayerPosition;
+                    if (exit == Vector3.zero && Game.World != null)
+                    {
+                        exit = Game.World.PlayerStart;
+                    }
+                    exit.y = transform.position.y;
+                }
+
+                _controller.enabled = false;
+                transform.position = exit;
+                Physics.SyncTransforms();
+                _controller.enabled = true;
+                _lastSafePlayerPosition = exit;
+            }
+            equipment.SetControlled(false);
+        }
+
+        private bool IsExitClear(Vector3 position)
+        {
+            Vector3 low = position + Vector3.up * 0.35f;
+            Vector3 high = position + Vector3.up * 1.45f;
+            int count = Physics.OverlapCapsuleNonAlloc(low, high, 0.3f, _exitHits, ~0,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = _exitHits[i];
+                if (hit == null) continue;
+                if (hit.GetComponentInParent<PlayerController>() != null) continue;
+                if (hit.GetComponentInParent<EquipmentObject>() != null) continue;
+                if (hit.GetComponentInParent<Package>() != null) continue;
+                if (hit.GetComponentInParent<ColleagueActor>() != null) continue;
+                return false;
+            }
+            return true;
+        }
+
+        private bool CanDeployLadder()
+        {            if (Game == null || !Game.HasLadder || Game.IsLadderDeployed || Game.Conveyor == null)
                 return false;
             Vector3 p = transform.position;
             return p.z >= Game.Conveyor.StartZ && p.z <= Game.Conveyor.EndZ &&
@@ -623,7 +980,10 @@ namespace Gossnab
                         QueryTriggerInteraction.Ignore))
                 {
                     var blockingPackage = obstruction.collider.GetComponentInParent<Package>();
-                    if (blockingPackage != package) continue;
+                    bool softObstacle = obstruction.collider.GetComponentInParent<EquipmentObject>() != null ||
+                                        obstruction.collider.GetComponentInParent<ColleagueActor>() != null;
+                    if (blockingPackage != null && blockingPackage != package) continue;
+                    if (blockingPackage == null && !softObstacle) continue;
                 }
 
                 bestDot = dot;
@@ -632,12 +992,33 @@ namespace Gossnab
             return best;
         }
 
+        private string WithScanPrompt(string text)
+        {
+            if (_carried != null && Game.ScannerSystemActive && Game.ScannerOwned &&
+                !Game.AutoScannerOwned && !_carried.IsScanned)
+            {
+                return text + "   [ПКМ] Сканировать";
+            }
+            return text;
+        }
+
         private void PickUp(Package package)
         {
             if (package == null || package.IsOnConveyor || package.OnEquipment) return;
+            if (Game != null && Game.IsRackAwaitingCount(package.Info.RackCode))
+            {
+                Game.UI.ShowToast("Сначала пересчитайте товар на опечатанном стеллаже.",
+                    new Color(1f, 0.72f, 0.35f), 2.5f);
+                return;
+            }
+            if (Game != null && Game.ColleagueTarget == package)
+            {
+                Game.UI.ShowToast("Коля уже идёт за этой посылкой.", new Color(1f, 0.72f, 0.45f), 2.5f);
+                return;
+            }
             _carried = package;
             _carryTime = 0f;
-            _heavyStrain = 0f;
+            _heavyInjuryTimer = 0f;
             _hasCarrySample = false;
             _carryVelocity = Vector3.zero;
             _carryReleaseTimer = 0f;
@@ -661,6 +1042,27 @@ namespace Gossnab
             _lastCarryPosition = package.transform.position;
             _hasCarrySample = true;
             Game.OnPackagePicked(package);
+        }
+
+        private bool TakeCargoFromEquipment(EquipmentObject equipment)
+        {
+            if (equipment == null || equipment.Cargo == null) return false;
+            var package = equipment.Cargo;
+            if (Game != null && Game.IsRackAwaitingCount(package.Info.RackCode))
+            {
+                Game.UI.ShowToast("Сначала пересчитайте товар на опечатанном стеллаже.",
+                    new Color(1f, 0.72f, 0.35f), 2.5f);
+                return false;
+            }
+            if (Game != null && Game.ColleagueTarget == package)
+            {
+                Game.UI.ShowToast("Коля уже идёт за этой посылкой.", new Color(1f, 0.72f, 0.45f), 2.5f);
+                return false;
+            }
+            equipment.Cargo = null;
+            package.DetachFromEquipment();
+            PickUp(package);
+            return _carried == package;
         }
 
         private bool IsCarriedOverBelt(Package package)

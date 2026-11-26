@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -62,6 +62,19 @@ namespace Gossnab.EditorTools
 
         private static void EnsureAudioLibrary()
         {
+            string[] newTracks =
+            {
+                "Assets/Music/stargame_groove_1.mp3", "Assets/Music/stargame_groove_2.mp3",
+                "Assets/Music/stargame_groove_3.mp3", "Assets/Music/stargame_groove_4.mp3",
+                "Assets/Music/end_game_groove_1.mp3", "Assets/Music/end_game_groove_2.mp3",
+                "Assets/Music/end_game_groove_3.mp3", "Assets/Music/end_game_groove_4.mp3",
+                "Assets/Music/end_game_groove_5.mp3"
+            };
+            for (int i = 0; i < newTracks.Length; i++)
+            {
+                AssetDatabase.ImportAsset(newTracks[i], ImportAssetOptions.ForceUpdate);
+            }
+
             const string assetPath = "Assets/Resources/GossnabAudioLibrary.asset";
             var library = AssetDatabase.LoadAssetAtPath<GossnabAudioLibrary>(assetPath);
             if (library == null)
@@ -71,6 +84,13 @@ namespace Gossnab.EditorTools
             }
 
             library.mainMenu = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/main_menu.mp3");
+            library.startGameMusic = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/stargame_groove_1.mp3"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/stargame_groove_2.mp3"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/stargame_groove_3.mp3"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/stargame_groove_4.mp3")
+            };
             library.gameplayMusic = new[]
             {
                 AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/general_groove_1.mp3"),
@@ -80,6 +100,14 @@ namespace Gossnab.EditorTools
             };
             library.win = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/player_won.mp3");
             library.lose = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/player_lost.mp3");
+            library.endGameMusic = new[]
+            {
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/end_game_groove_1.mp3"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/end_game_groove_2.mp3"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/end_game_groove_3.mp3"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/end_game_groove_4.mp3"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/end_game_groove_5.mp3")
+            };
             library.footsteps = new[]
             {
                 AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/footstep_1.wav"),
@@ -104,6 +132,8 @@ namespace Gossnab.EditorTools
             library.shopOpen = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/shop_open.mp3");
             library.shopBuy = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/shop_buy.mp3");
             library.alert = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/ui_alert_sound.wav");
+            library.newPackage = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/new_package.wav");
+            library.newPremiumPackage = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/new_premium_package.wav");
             library.sleepSounds = new[]
             {
                 AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/coworker_sleep_1.wav"),
@@ -136,4 +166,3 @@ namespace Gossnab.EditorTools
         }
     }
 }
-

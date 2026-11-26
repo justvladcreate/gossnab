@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -33,16 +33,21 @@ namespace Gossnab
 
         private VisualElement _healthFill;
         private Label _healthText;
+        private VisualElement _staminaFill;
+        private Label _staminaText;
+        private Label _cameraWarning;
         private VisualElement _errorPips;
         private Label _hintLabel;
         private VisualElement _hintPanel;
         private float _hintHideAt;
+        private float _nextHudRefresh;
 
         private VisualElement _orderCard;
         private Label _orderHeaderNumber;
         private Label _orderRack;
         private Label _orderInfo;
         private Label _orderTrait;
+        private Label _orderReward;
         private VisualElement _orderBox;
         private VisualElement _orderStickers;
         private VisualElement _tabHint;
@@ -53,9 +58,16 @@ namespace Gossnab
         private Label _premiumRack;
         private Label _premiumTime;
         private VisualElement _premiumStickers;
+        private Label _premiumReward;
         private Package _shownPremiumPackage;
 
+        private VisualElement _pvzCard;
+        private Label _pvzTime;
+        private Label _pvzInfo;
+        private Label _pvzReward;
+
         private VisualElement _statsPanel;
+        private VisualElement _ladderRow;
         private Label _moneyLabel;
         private Label _deliveredLabel;
         private Label _timerLabel;
@@ -65,6 +77,8 @@ namespace Gossnab
 
         private VisualElement _promptPanel;
         private Label _promptLabel;
+        private VisualElement _promptKeyPanel;
+        private Label _promptKey;
         private VisualElement _crosshairDot;
         private VisualElement _crosshairRing;
 
@@ -79,14 +93,26 @@ namespace Gossnab
 
         private VisualElement _introOverlay;
         private bool _introOpen;
+        private VisualElement _difficultyOverlay;
+        private VisualElement _difficultyDetailsOverlay;
+        private bool _difficultyOpen;
+        private bool _difficultyDetailsOpen;
+        private VisualElement _tutorialChoiceOverlay;
+        private bool _tutorialChoiceOpen;
+        private UiActionButton _tutorialsButton;
         private VisualElement _mainMenuOverlay;
         private bool _mainMenuOpen;
+        private UiActionButton _continueButton;
         private VisualElement _pauseOverlay;
         private bool _pauseOpen;
         private VisualElement _settingsOverlay;
         private bool _settingsOpen;
         private Label _musicValueLabel;
         private Label _sfxValueLabel;
+        private Label _musicPlaylistLabel;
+        private Label _musicTrackLabel;
+        private Label _musicModeLabel;
+        private float _nextMusicUiRefresh;
         private VisualElement _musicFill;
         private VisualElement _sfxFill;
         private VisualElement _debugOverlay;
@@ -99,11 +125,20 @@ namespace Gossnab
         private Label _eventTitle;
         private Label _eventBody;
         private VisualElement _eventAccent;
+        private Image _eventImage;
+        private VisualElement _eventIconBadge;
         private Action _eventOnClose;
         private bool _eventOpen;
+        private UiActionButton _eventHoldButton;
+        private Label _eventHoldLabel;
+        private VisualElement _eventHoldFill;
+        private bool _eventHolding;
+        private float _eventHoldTime;
+        private const float EventHoldSeconds = 0.5f;
 
         private VisualElement _shopOverlay;
         private VisualElement _shopGrid;
+        private readonly List<ShopItemDef> _shopDisplayItems = new List<ShopItemDef>();
         private Label _shopMoney;
         private Label _shopNotice;
         private bool _shopOpen;
@@ -113,6 +148,7 @@ namespace Gossnab
         private VisualElement _journalOverlay;
         private VisualElement _journalBody;
         private bool _journalOpen;
+        private int _guidePage;
 
         private VisualElement _endOverlay;
         private Label _endTitle;
@@ -143,7 +179,8 @@ namespace Gossnab
         {
             get
             {
-                return _mainMenuOpen || _introOpen || _pauseOpen || _settingsOpen || _eventOpen ||
+                return _mainMenuOpen || _difficultyOpen || _difficultyDetailsOpen || _tutorialChoiceOpen ||
+                       _introOpen || _pauseOpen || _settingsOpen || _eventOpen ||
                        _shopOpen || _journalOpen || _endOpen || _debugOpen;
             }
         }
@@ -267,6 +304,37 @@ namespace Gossnab
             _healthText.style.right = 0;
             healthBg.Add(_healthText);
 
+            var staminaHeader = new VisualElement();
+            staminaHeader.style.flexDirection = FlexDirection.Row;
+            staminaHeader.style.justifyContent = Justify.SpaceBetween;
+            staminaHeader.style.alignItems = Align.Center;
+            staminaHeader.style.marginTop = 8;
+            healthCard.Add(staminaHeader);
+            staminaHeader.Add(Label("ВЫНОСЛИВОСТЬ", 10, TextDim, true));
+            _staminaText = Label("100 / 100", 10, new Color(1f, 0.78f, 0.35f), true);
+            staminaHeader.Add(_staminaText);
+
+            var staminaBg = new VisualElement();
+            staminaBg.style.height = 11;
+            staminaBg.style.marginTop = 3;
+            staminaBg.style.backgroundColor = new Color(0.12f, 0.16f, 0.2f);
+            Radius(staminaBg, 4);
+            staminaBg.style.overflow = Overflow.Hidden;
+            healthCard.Add(staminaBg);
+
+            _staminaFill = new VisualElement();
+            _staminaFill.style.position = Position.Absolute;
+            _staminaFill.style.left = 0;
+            _staminaFill.style.top = 0;
+            _staminaFill.style.bottom = 0;
+            _staminaFill.style.width = Length.Percent(100);
+            _staminaFill.style.backgroundColor = new Color(1f, 0.72f, 0.25f);
+            staminaBg.Add(_staminaFill);
+
+            _cameraWarning = Label("КАМЕРЫ: −2 ₽/С ЗА ПРОСТОЙ", 10, Danger, true);            _cameraWarning.style.marginTop = 6;
+            _cameraWarning.style.display = DisplayStyle.None;
+            healthCard.Add(_cameraWarning);
+
             var mistakeRow = new VisualElement();
             mistakeRow.style.flexDirection = FlexDirection.Row;
             mistakeRow.style.alignItems = Align.Center;
@@ -277,7 +345,7 @@ namespace Gossnab
             _errorPips.style.flexDirection = FlexDirection.Row;
             _errorPips.style.marginLeft = 10;
             mistakeRow.Add(_errorPips);
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 7; i++)
             {
                 var pip = new VisualElement();
                 pip.style.width = 28;
@@ -325,6 +393,11 @@ namespace Gossnab
             _premiumCard.style.display = DisplayStyle.None;
             _premiumCard.style.marginTop = 8;
             right.Add(_premiumCard);
+
+            _pvzCard = BuildPvzCard();
+            _pvzCard.style.display = DisplayStyle.None;
+            _pvzCard.style.marginTop = 8;
+            right.Add(_pvzCard);
         }
 
         private VisualElement BuildOrderCard()
@@ -423,21 +496,51 @@ namespace Gossnab
             _orderTrait.style.marginTop = 4;
             details.Add(_orderTrait);
 
+            _orderReward = Label("К ОПЛАТЕ: 0 ₽", 14, new Color(0.45f, 1f, 0.65f), true);
+            _orderReward.style.marginTop = 4;
+            details.Add(_orderReward);
+
             _tabHint = new VisualElement();
             _tabHint.style.flexDirection = FlexDirection.Row;
             _tabHint.style.alignItems = Align.Center;
             _tabHint.style.marginTop = 6;
             details.Add(_tabHint);
             _tabHint.Add(Keycap("TAB"));
-            var tabText = Label("подробнее", 10, TextDim);
+            var tabText = Label("справка", 10, TextDim);
             tabText.style.marginLeft = 6;
             _tabHint.Add(tabText);
 
             return card;
         }
 
-        private VisualElement BuildPremiumCard()
+        private VisualElement BuildPvzCard()
         {
+            var card = Panel(new Color(0.025f, 0.1f, 0.075f, 0.97f), 12);
+            card.style.paddingLeft = 14;
+            card.style.paddingRight = 14;
+            card.style.paddingTop = 9;
+            card.style.paddingBottom = 9;
+            card.style.borderTopWidth = 2;
+            card.style.borderTopColor = new Color(0.4f, 1f, 0.8f);
+
+            var header = new VisualElement();
+            header.style.flexDirection = FlexDirection.Row;
+            header.style.justifyContent = Justify.SpaceBetween;
+            card.Add(header);
+            header.Add(Label("ПВЗ · ВЫДАЧА", 11, new Color(0.4f, 1f, 0.8f), true));
+            _pvzTime = Label("01:30", 17, new Color(0.4f, 1f, 0.8f), true);
+            header.Add(_pvzTime);
+
+            _pvzInfo = Label("ЖДЁМ КЛИЕНТА", 13, TextMain, true);
+            _pvzInfo.style.marginTop = 4;
+            card.Add(_pvzInfo);
+            _pvzReward = Label("", 13, new Color(0.45f, 1f, 0.65f), true);
+            _pvzReward.style.marginTop = 3;
+            card.Add(_pvzReward);
+            return card;
+        }
+
+        private VisualElement BuildPremiumCard()        {
             var card = Panel(new Color(0.13f, 0.09f, 0.025f, 0.97f), 12);
             card.style.paddingLeft = 14;
             card.style.paddingRight = 14;
@@ -475,6 +578,10 @@ namespace Gossnab
             _premiumStickers.style.flexDirection = FlexDirection.Row;
             _premiumStickers.style.marginTop = 3;
             card.Add(_premiumStickers);
+
+            _premiumReward = Label("К ОПЛАТЕ: 0 ₽", 13, new Color(0.45f, 1f, 0.65f), true);
+            _premiumReward.style.marginTop = 3;
+            card.Add(_premiumReward);
             return card;
         }
 
@@ -490,17 +597,40 @@ namespace Gossnab
             promptCenter.pickingMode = PickingMode.Ignore;
             _hud.Add(promptCenter);
 
-            _promptPanel = Panel(new Color(0.02f, 0.035f, 0.05f, 0.88f), 7);
-            _promptPanel.style.paddingLeft = 18;
-            _promptPanel.style.paddingRight = 18;
+            _promptPanel = Panel(new Color(0.02f, 0.045f, 0.065f, 0.94f), 7);
+            _promptPanel.style.flexDirection = FlexDirection.Row;
+            _promptPanel.style.alignItems = Align.Center;
+            _promptPanel.style.paddingLeft = 12;
+            _promptPanel.style.paddingRight = 16;
             _promptPanel.style.paddingTop = 8;
             _promptPanel.style.paddingBottom = 8;
-            _promptPanel.style.borderTopWidth = 1;
-            _promptPanel.style.borderTopColor = new Color(0.3f, 0.45f, 0.6f);
+            _promptPanel.style.borderLeftWidth = 3;
+            _promptPanel.style.borderLeftColor = Accent;
+            _promptPanel.style.borderBottomWidth = 1;
+            _promptPanel.style.borderBottomColor = new Color(0.18f, 0.3f, 0.42f);
             _promptPanel.style.display = DisplayStyle.None;
             promptCenter.Add(_promptPanel);
-            _promptLabel = Label("", 17, TextMain, true);
-            _promptLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+
+            _promptKeyPanel = Panel(new Color(0.1f, 0.17f, 0.24f, 1f), 4);
+            _promptKeyPanel.style.minWidth = 34;
+            _promptKeyPanel.style.height = 26;
+            _promptKeyPanel.style.marginRight = 11;
+            _promptKeyPanel.style.borderTopWidth = 1;
+            _promptKeyPanel.style.borderBottomWidth = 2;
+            _promptKeyPanel.style.borderLeftWidth = 1;
+            _promptKeyPanel.style.borderRightWidth = 1;
+            _promptKeyPanel.style.borderTopColor = new Color(0.38f, 0.55f, 0.7f);
+            _promptKeyPanel.style.borderBottomColor = new Color(0.05f, 0.08f, 0.11f);
+            _promptKeyPanel.style.borderLeftColor = new Color(0.22f, 0.34f, 0.45f);
+            _promptKeyPanel.style.borderRightColor = new Color(0.22f, 0.34f, 0.45f);
+            _promptPanel.Add(_promptKeyPanel);
+            _promptKey = Label("E", 12, TextMain, true);
+            _promptKey.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _promptKeyPanel.Add(_promptKey);
+
+            _promptLabel = Label("", 16, TextMain, true);
+            _promptLabel.style.whiteSpace = WhiteSpace.Normal;
+            _promptLabel.style.maxWidth = 620;
             _promptPanel.Add(_promptLabel);
 
             // Toast above prompt.
@@ -538,6 +668,20 @@ namespace Gossnab
             _statsPanel.style.borderRightColor = Accent;
             _hud.Add(_statsPanel);
 
+            _ladderRow = new VisualElement();
+            _ladderRow.style.flexDirection = FlexDirection.Row;
+            _ladderRow.style.alignItems = Align.Center;
+            _ladderRow.style.marginBottom = 2;
+            _ladderRow.style.display = DisplayStyle.None;
+            _statsPanel.Add(_ladderRow);
+            var ladderBadge = MakeIconBadge(IconFactory.ShopKey("ladder"), 30,
+                new Color(0.85f, 0.75f, 0.45f));
+            ladderBadge.style.marginRight = 8;
+            ladderBadge.style.marginBottom = 0;
+            _ladderRow.Add(ladderBadge);
+            _ladderRow.Add(Label("ЛЕСТНИЦА В ИНВЕНТАРЕ", 10,
+                new Color(0.86f, 0.78f, 0.5f), true));
+
             var moneyRow = new VisualElement();
             moneyRow.style.flexDirection = FlexDirection.Row;
             moneyRow.style.justifyContent = Justify.SpaceBetween;
@@ -553,7 +697,7 @@ namespace Gossnab
             progressRow.style.alignItems = Align.Center;
             _statsPanel.Add(progressRow);
             progressRow.Add(Label("ОТПРАВЛЕНО", 9, TextDim, true));
-            _deliveredLabel = Label("0 / 100", 11, AccentSoft, true);
+            _deliveredLabel = Label("0 / 50", 11, AccentSoft, true);
             progressRow.Add(_deliveredLabel);
 
             _pillsLabel = Label("", 10, new Color(1f, 0.58f, 0.62f), true);
@@ -642,6 +786,8 @@ namespace Gossnab
             _root.Add(_overlays);
 
             BuildIntro();
+            BuildDifficulty();
+            BuildTutorialChoice();
             BuildMainMenu();
             BuildEvent();
             BuildShop();
@@ -650,6 +796,302 @@ namespace Gossnab
             BuildSettings();
             BuildDebug();
             BuildEnd();
+        }
+
+        private void BuildDifficulty()
+        {
+            _difficultyOverlay = new VisualElement();
+            FullScreen(_difficultyOverlay);
+            _difficultyOverlay.style.backgroundColor = new Color(0.004f, 0.008f, 0.013f, 0.96f);
+            _difficultyOverlay.style.alignItems = Align.Center;
+            _difficultyOverlay.style.justifyContent = Justify.Center;
+            _difficultyOverlay.style.display = DisplayStyle.None;
+            _difficultyOverlay.pickingMode = PickingMode.Position;
+            _overlays.Add(_difficultyOverlay);
+
+            var card = Panel(new Color(0.02f, 0.035f, 0.05f, 0.99f), 14);
+            card.style.width = 1180;
+            card.style.paddingLeft = 30;
+            card.style.paddingRight = 30;
+            card.style.paddingTop = 24;
+            card.style.paddingBottom = 22;
+            card.style.borderTopWidth = 2;
+            card.style.borderTopColor = Accent;
+            _difficultyOverlay.Add(card);
+
+            card.Add(Label("OZAN  /  НОВАЯ СМЕНА", 12, Accent, true));
+            card.Add(Label("УРОВЕНЬ СЛОЖНОСТИ", 44, TextMain, true));
+            var sub = Label("Выберите, насколько тяжёлой будет смена. Подробности скрыты за кнопкой «Больше информации».",
+                14, TextDim);
+            sub.style.marginTop = 4;
+            sub.style.marginBottom = 20;
+            card.Add(sub);
+
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.justifyContent = Justify.SpaceBetween;
+            card.Add(row);
+
+            AddDifficultyOption(row, Difficulty.Easy, "ЛЁГКИЙ",
+                "Спокойная смена без камер и стекла.",
+                new Color(0.35f, 0.95f, 0.55f),
+                new[]
+                {
+                    "30 посылок",
+                    "Обычный заказ до 2:00, премиум до 1:00",
+                    "Коля берёт любой груз за 10 ₽",
+                    "7 ошибок · штрафы −20%"
+                });
+            AddDifficultyOption(row, Difficulty.Normal, "НОРМАЛЬНЫЙ",
+                "Базовые правила склада.",
+                new Color(0.35f, 0.75f, 1f),
+                new[]
+                {
+                    "50 посылок",
+                    "Коля берёт любой груз",
+                    "5 ошибок",
+                    "Погрузчик 3000 ₽"
+                });
+            AddDifficultyOption(row, Difficulty.Hard, "ХАРДКОР",
+                "Камеры, кражи, ивенты и двойные свойства.",
+                new Color(1f, 0.32f, 0.3f),
+                new[]
+                {
+                    "100 посылок",
+                    "4 ошибки · 1:00 / 0:20",
+                    "Простой 3 ₽/с · риск кражи 15%",
+                    "Первый ивент к 35-й, ПВЗ на 60-й"
+                });
+
+            var bottom = new VisualElement();
+            bottom.style.flexDirection = FlexDirection.Row;
+            bottom.style.justifyContent = Justify.SpaceBetween;
+            bottom.style.alignItems = Align.Center;
+            bottom.style.marginTop = 20;
+            card.Add(bottom);
+
+            var back = MakeButton("НАЗАД", new Color(0.07f, 0.1f, 0.13f), new Color(0.25f, 0.36f, 0.46f),
+                ShowMainMenu);
+            back.style.width = 170;
+            back.style.height = 48;
+            bottom.Add(back);
+
+            var details = MakeButton("БОЛЬШЕ ИНФОРМАЦИИ", new Color(0.04f, 0.2f, 0.32f),
+                new Color(0.1f, 0.45f, 0.7f), ShowDifficultyDetails);
+            details.style.width = 300;
+            details.style.height = 48;
+            bottom.Add(details);
+
+            BuildDifficultyDetails();
+        }
+
+        private void AddDifficultyOption(VisualElement row, Difficulty difficulty, string title,
+            string tagline, Color accent, string[] bullets)
+        {
+            var option = Panel(new Color(0.045f, 0.065f, 0.085f, 0.98f), 10);
+            option.style.width = 350;
+            option.style.paddingLeft = 18;
+            option.style.paddingRight = 18;
+            option.style.paddingTop = 16;
+            option.style.paddingBottom = 14;
+            option.style.borderTopWidth = 3;
+            option.style.borderTopColor = accent;
+            option.style.height = 300;
+            row.Add(option);
+
+            option.Add(Label(title, 27, accent, true));
+            var tl = Label(tagline, 13, TextDim);
+            tl.style.whiteSpace = WhiteSpace.Normal;
+            tl.style.marginTop = 4;
+            tl.style.marginBottom = 10;
+            option.Add(tl);
+
+            for (int i = 0; i < bullets.Length; i++)
+            {
+                var bullet = Label("• " + bullets[i], 13, new Color(0.78f, 0.84f, 0.9f));
+                bullet.style.whiteSpace = WhiteSpace.Normal;
+                bullet.style.marginBottom = 4;
+                option.Add(bullet);
+            }
+
+            var choose = MakeButton("ВЫБРАТЬ", new Color(0.05f, 0.25f, 0.38f), accent,
+                () => ChooseDifficulty(difficulty));
+            var spacer = new VisualElement();
+            spacer.style.flexGrow = 1;
+            option.Add(spacer);
+            choose.style.width = Length.Percent(100f);
+            choose.style.height = 44;
+            choose.style.marginTop = 12;
+            option.Add(choose);
+        }
+
+        private void BuildDifficultyDetails()
+        {
+            _difficultyDetailsOverlay = new VisualElement();
+            FullScreen(_difficultyDetailsOverlay);
+            _difficultyDetailsOverlay.style.backgroundColor = new Color(0f, 0.004f, 0.008f, 0.985f);
+            _difficultyDetailsOverlay.style.alignItems = Align.Center;
+            _difficultyDetailsOverlay.style.justifyContent = Justify.Center;
+            _difficultyDetailsOverlay.style.display = DisplayStyle.None;
+            _difficultyDetailsOverlay.pickingMode = PickingMode.Position;
+            _overlays.Add(_difficultyDetailsOverlay);
+
+            var card = Panel(new Color(0.018f, 0.03f, 0.045f, 1f), 14);
+            card.style.width = 1080;
+            card.style.maxHeight = 850;
+            card.style.paddingLeft = 28;
+            card.style.paddingRight = 28;
+            card.style.paddingTop = 20;
+            card.style.paddingBottom = 18;
+            card.style.borderTopWidth = 2;
+            card.style.borderTopColor = Accent;
+            _difficultyDetailsOverlay.Add(card);
+
+            card.Add(Label("ПОДРОБНОСТИ УРОВНЕЙ", 32, TextMain, true));
+            var hint = Label("Здесь перечислены все отличия. Игрок может прочитать их до выбора сложности.",
+                13, TextDim);
+            hint.style.marginTop = 4;
+            hint.style.marginBottom = 12;
+            card.Add(hint);
+
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexGrow = 1;
+            scroll.style.maxHeight = 660;
+            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            card.Add(scroll);
+
+            var content = new VisualElement();
+            content.style.paddingRight = 12;
+            scroll.Add(content);
+
+            AddDifficultyDetailsSection(content, "ЛЁГКИЙ — спокойная смена", new Color(0.35f, 0.95f, 0.55f),
+                "Это спокойный режим для знакомства со складом. Нужно отправить 30 посылок. На обычный заказ даётся до двух минут, на премиум — до одной. Каждую треть смены таймеры уменьшаются на 10%.\n\n" +
+                "У вас 120 выносливости и 100 здоровья, можно ошибиться до 7 раз, а штрафы снижены на 20%. Коля берёт любой заказ всего за 10 ₽. Стеклянных посылок нет. Контрабанду ловят редко — в 2% случаев, а за кражу ценного товара есть только 5% риска. Тяжёлая посылка отнимает 20 здоровья, а не 40. Камеры и жалобы начальника в этом режиме не работают.");
+            AddDifficultyDetailsSection(content, "НОРМАЛЬНЫЙ — базовый склад", new Color(0.35f, 0.75f, 1f),
+                "Обычная смена без дополнительных поблажек. Нужно отправить 50 посылок, на обычный заказ — 1:30, на премиум — 0:38. Каждую треть смены таймеры уменьшаются на 10%.\n\n" +
+                "Можно ошибиться 5 раз. Коля теперь берёт любой заказ за 10 ₽. Погрузчик стоит 3000 ₽. Остальные правила — как в текущей версии игры.");
+            AddDifficultyDetailsSection(content, "ХАРДКОР — всё против вас", new Color(1f, 0.32f, 0.3f),
+                "Самая тяжёлая смена. Нужно отправить 100 посылок, а ошибок можно допустить только 4. На обычный заказ даётся 1:00, на премиум — 0:20. Каждую треть смены таймеры уменьшаются на 10%, а после 90-й доставки — ещё на 15%.\n\n" +
+                "За простой на месте списывают 3 ₽ в секунду. Контрабанда сразу даёт 10% риска, кража ценного товара — 15%. Погрузчик стоит 5000 ₽, остальные товары на 15% дороже. Коля берёт только тяжёлые и крупногабаритные заказы за 20 ₽, но апгрейд за 400 ₽ снимает это ограничение и вдвое уменьшает цену.\n\n" +
+                "Любая посылка может получить вторую категорию — например, тяжёлую и хрупкую одновременно. Бессмысленные сочетания запрещены: ценный не может быть контрабандным, а премиум не получает вторую категорию. Премиум-заказы появляются реже.\n\n" +
+                "Первый случайный ивент случается не позже 35-й доставки. На 60-й открывается ПВЗ: клиенты приходят за посылками, у каждого свой таймер 1:30, оплата отдельная. Заказ в ПВЗ можно выбросить только в мусор с гарантированным штрафом — кроме ценных товаров. Контрабанда в ПВЗ может закончиться увольнением. В магазине появляются камера ПВЗ (+20% времени ожидания) и примерочные (+10 секунд между клиентами).");
+
+            var close = MakeButton("НАЗАД К ВЫБОРУ", new Color(0.05f, 0.24f, 0.36f), Accent, HideDifficultyDetails);
+            close.style.width = 260;
+            close.style.height = 46;
+            close.style.marginTop = 12;
+            close.style.alignSelf = Align.FlexEnd;
+            card.Add(close);
+        }
+
+        private void AddDifficultyDetailsSection(VisualElement parent, string title, Color color, string text)
+        {
+            var section = new VisualElement();
+            section.style.marginBottom = 18;
+            parent.Add(section);
+            section.Add(Label(title, 22, color, true));
+            var body = Label(text, 14, new Color(0.8f, 0.86f, 0.92f));
+            body.style.whiteSpace = WhiteSpace.Normal;
+            body.style.marginTop = 5;
+            section.Add(body);
+        }
+
+        public void ShowDifficulty()
+        {
+            _uiInputFrame = Time.frameCount;
+            _mainMenuOpen = false;
+            _mainMenuOverlay.style.display = DisplayStyle.None;
+            _difficultyOpen = true;
+            _difficultyDetailsOpen = false;
+            _difficultyOverlay.style.display = DisplayStyle.Flex;
+            _difficultyDetailsOverlay.style.display = DisplayStyle.None;
+            SetHudVisible(false);
+        }
+
+        public void ChooseDifficulty(Difficulty difficulty)
+        {
+            if (_game != null) _game.SetDifficulty(difficulty);
+            _difficultyOpen = false;
+            _difficultyDetailsOpen = false;
+            _difficultyOverlay.style.display = DisplayStyle.None;
+            _difficultyDetailsOverlay.style.display = DisplayStyle.None;
+            ShowTutorialChoice();
+        }
+
+        private void BuildTutorialChoice()
+        {
+            _tutorialChoiceOverlay = new VisualElement();
+            FullScreen(_tutorialChoiceOverlay);
+            _tutorialChoiceOverlay.style.backgroundColor = new Color(0f, 0.004f, 0.008f, 0.97f);
+            _tutorialChoiceOverlay.style.alignItems = Align.Center;
+            _tutorialChoiceOverlay.style.justifyContent = Justify.Center;
+            _tutorialChoiceOverlay.style.display = DisplayStyle.None;
+            _tutorialChoiceOverlay.pickingMode = PickingMode.Position;
+            _overlays.Add(_tutorialChoiceOverlay);
+
+            var card = Panel(new Color(0.025f, 0.04f, 0.055f, 1f), 14);
+            card.style.width = 640;
+            card.style.paddingLeft = 30;
+            card.style.paddingRight = 30;
+            card.style.paddingTop = 26;
+            card.style.paddingBottom = 24;
+            card.style.borderTopWidth = 2;
+            card.style.borderTopColor = Accent;
+            _tutorialChoiceOverlay.Add(card);
+
+            card.Add(Label("ПОДСКАЗКИ", 34, TextMain, true));
+            var body = Label("Вы хотите оставить обучающие модальные карточки? Верхние подсказки, подсказки при наведении и подсказка лестницы останутся в любом случае.",
+                15, new Color(0.8f, 0.86f, 0.92f));
+            body.style.whiteSpace = WhiteSpace.Normal;
+            body.style.marginTop = 8;
+            body.style.marginBottom = 20;
+            card.Add(body);
+
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.justifyContent = Justify.SpaceBetween;
+            card.Add(row);
+
+            var learn = MakeButton("Я ВСЁ ЗНАЮ", new Color(0.05f, 0.28f, 0.44f), Accent,
+                () => FinishTutorialChoice(false));
+            learn.style.width = 265;
+            learn.style.height = 52;
+            row.Add(learn);
+
+            var leave = MakeButton("ОСТАВЬТЕ", new Color(0.08f, 0.1f, 0.13f),
+                new Color(0.28f, 0.38f, 0.48f), () => FinishTutorialChoice(true));
+            leave.style.width = 265;
+            leave.style.height = 52;
+            row.Add(leave);
+        }
+
+        private void ShowTutorialChoice()
+        {
+            _tutorialChoiceOpen = true;
+            _tutorialChoiceOverlay.BringToFront();
+            _tutorialChoiceOverlay.style.display = DisplayStyle.Flex;
+        }
+
+        public void FinishTutorialChoice(bool enabled)
+        {
+            if (_game != null) _game.SetModalTutorials(enabled);
+            _tutorialChoiceOpen = false;
+            _tutorialChoiceOverlay.style.display = DisplayStyle.None;
+            if (_tutorialsButton != null) RefreshTutorialsButton();
+            ShowIntro();
+        }
+
+        public void ShowDifficultyDetails()
+        {
+            _difficultyDetailsOpen = true;
+            _difficultyDetailsOverlay.BringToFront();
+            _difficultyDetailsOverlay.style.display = DisplayStyle.Flex;
+        }
+
+        public void HideDifficultyDetails()
+        {
+            _difficultyDetailsOpen = false;
+            _difficultyDetailsOverlay.style.display = DisplayStyle.None;
         }
 
         private void BuildMainMenu()
@@ -676,7 +1118,7 @@ namespace Gossnab
             menuPanel.Add(content);
             _mainMenuOverlay.Add(menuPanel);
 
-            content.Add(Label("OZON  /  СОРТИРОВОЧНЫЙ ЦЕНТР", 15, Accent, true));
+            content.Add(Label("OZAN  /  СОРТИРОВОЧНЫЙ ЦЕНТР", 15, Accent, true));
             var title = Label("ГОС. СНАБ.", 92, TextMain, true);
             title.style.marginTop = 2;
             content.Add(title);
@@ -698,10 +1140,17 @@ namespace Gossnab
             content.Add(pinkRule);
 
             var play = MakeButton("ИГРАТЬ", new Color(0.05f, 0.33f, 0.58f), Accent,
-                () => StartStoryFromMenu());
+                () => ShowDifficulty());
             play.style.width = 420;
             play.style.height = 62;
             content.Add(play);
+
+            _continueButton = MakeButton("ПРОДОЛЖИТЬ СМЕНУ", new Color(0.06f, 0.28f, 0.34f),
+                new Color(0.12f, 0.55f, 0.55f), ContinueSavedGameFromMenu);
+            _continueButton.style.width = 420;
+            _continueButton.style.height = 56;
+            _continueButton.style.marginTop = 12;
+            content.Add(_continueButton);
 
             var settings = MakeButton("НАСТРОЙКИ", new Color(0.08f, 0.12f, 0.16f), new Color(0.25f, 0.38f, 0.5f),
                 () => OpenSettings(false));
@@ -717,7 +1166,7 @@ namespace Gossnab
             quit.style.marginTop = 12;
             content.Add(quit);
 
-            var version = Label("PROTOTYPE  •  UNITY 6  •  UI TOOLKIT", 11, new Color(0.35f, 0.45f, 0.56f), true);
+            var version = Label("v1.0.1  •  UNITY 6  •  UI TOOLKIT", 11, new Color(0.35f, 0.45f, 0.56f), true);
             version.style.position = Position.Absolute;
             version.style.right = 26;
             version.style.bottom = 20;
@@ -728,8 +1177,20 @@ namespace Gossnab
         {
             _mainMenuOpen = true;
             _introOpen = false;
+            _difficultyOpen = false;
+            _difficultyDetailsOpen = false;
             _mainMenuOverlay.style.display = DisplayStyle.Flex;
             _introOverlay.style.display = DisplayStyle.None;
+            if (_continueButton != null)
+            {
+                _continueButton.style.display = _game != null && _game.HasSave
+                    ? DisplayStyle.Flex
+                    : DisplayStyle.None;
+            }
+            if (_difficultyOverlay != null) _difficultyOverlay.style.display = DisplayStyle.None;
+            if (_difficultyDetailsOverlay != null) _difficultyDetailsOverlay.style.display = DisplayStyle.None;
+            if (_tutorialChoiceOverlay != null) _tutorialChoiceOverlay.style.display = DisplayStyle.None;
+            _tutorialChoiceOpen = false;
             SetHudVisible(false);
         }
 
@@ -740,6 +1201,15 @@ namespace Gossnab
             _mainMenuOpen = false;
             _mainMenuOverlay.style.display = DisplayStyle.None;
             ShowIntro();
+        }
+
+        private void ContinueSavedGameFromMenu()
+        {
+            if (_game == null || !_game.HasSave) return;
+            _uiInputFrame = Time.frameCount;
+            _mainMenuOpen = false;
+            _mainMenuOverlay.style.display = DisplayStyle.None;
+            _game.ContinueSavedGame();
         }
 
         private void BuildPause()
@@ -825,6 +1295,7 @@ namespace Gossnab
 
             BuildVolumeRow(window, "МУЗЫКА", true);
             BuildVolumeRow(window, "ЗВУКИ", false);
+            BuildMusicPlayer(window);
 
             var fullscreenRow = new VisualElement();
             fullscreenRow.style.marginTop = 26;
@@ -843,6 +1314,22 @@ namespace Gossnab
             _fullscreenValueLabel.style.marginLeft = 16;
             fullscreenRow.Add(_fullscreenValueLabel);
 
+            var tutorialRow = new VisualElement();
+            tutorialRow.style.marginTop = 16;
+            tutorialRow.style.flexDirection = FlexDirection.Row;
+            tutorialRow.style.alignItems = Align.Center;
+            window.Add(tutorialRow);
+            var tutorialTitle = Label("ОБУЧАЮЩИЕ КАРТОЧКИ", 18, TextMain, true);
+            tutorialTitle.style.width = 250;
+            tutorialRow.Add(tutorialTitle);
+            _tutorialsButton = MakeButton("ВКЛ", new Color(0.08f, 0.12f, 0.16f), Accent, ToggleTutorials);
+            _tutorialsButton.style.width = 150;
+            _tutorialsButton.style.height = 40;
+            tutorialRow.Add(_tutorialsButton);
+            var tutorialHint = Label("Отключает только модальные карточки.", 12, TextDim);
+            tutorialHint.style.marginLeft = 14;
+            tutorialRow.Add(tutorialHint);
+
             var back = MakeButton("НАЗАД", new Color(0.06f, 0.28f, 0.42f), Accent, CloseSettings);
             back.style.width = 220;
             back.style.height = 48;
@@ -855,7 +1342,7 @@ namespace Gossnab
         private void BuildVolumeRow(VisualElement parent, string title, bool music)
         {
             var row = new VisualElement();
-            row.style.marginTop = 26;
+            row.style.marginTop = 22;
             row.style.flexDirection = FlexDirection.Row;
             row.style.alignItems = Align.Center;
             parent.Add(row);
@@ -864,20 +1351,10 @@ namespace Gossnab
             titleLabel.style.width = 180;
             row.Add(titleLabel);
 
-            var minus = MakeButton("−", new Color(0.09f, 0.13f, 0.17f), new Color(0.3f, 0.4f, 0.5f),
-                () =>
-                {
-                    if (music) ChangeMusicVolume(-0.1f);
-                    else ChangeSfxVolume(-0.1f);
-                });
-            minus.style.width = 48;
-            minus.style.height = 42;
-            row.Add(minus);
-
             var barWrap = new VisualElement();
             barWrap.style.flexGrow = 1;
-            barWrap.style.height = 22;
-            barWrap.style.marginLeft = 14;
+            barWrap.style.height = 26;
+            barWrap.style.marginLeft = 4;
             barWrap.style.marginRight = 14;
             barWrap.style.backgroundColor = new Color(0.12f, 0.16f, 0.2f);
             Radius(barWrap, 6);
@@ -890,15 +1367,18 @@ namespace Gossnab
             fill.style.backgroundColor = Accent;
             barWrap.Add(fill);
 
-            var plus = MakeButton("+", new Color(0.09f, 0.13f, 0.17f), new Color(0.3f, 0.4f, 0.5f),
-                () =>
+            barWrap.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                SetVolumeFromBar(barWrap, evt.localPosition.x, music);
+                evt.StopPropagation();
+            });
+            barWrap.RegisterCallback<PointerMoveEvent>(evt =>
+            {
+                if (Mouse.current != null && Mouse.current.leftButton.isPressed)
                 {
-                    if (music) ChangeMusicVolume(0.1f);
-                    else ChangeSfxVolume(0.1f);
-                });
-            plus.style.width = 48;
-            plus.style.height = 42;
-            row.Add(plus);
+                    SetVolumeFromBar(barWrap, evt.localPosition.x, music);
+                }
+            });
 
             var value = Label("50%", 16, AccentSoft, true);
             value.style.width = 68;
@@ -917,11 +1397,112 @@ namespace Gossnab
             }
         }
 
+        private void SetVolumeFromBar(VisualElement bar, float localX, bool music)
+        {
+            if (_game == null || _game.Audio == null) return;
+            float width = bar.contentRect.width;
+            if (width <= 1f) return;
+            float value = Mathf.Clamp01(localX / width);
+            if (music) _game.Audio.SetMusicVolume(value);
+            else _game.Audio.SetSfxVolume(value);
+            RefreshVolumeUI();
+        }
+
+        private void BuildMusicPlayer(VisualElement parent)
+        {
+            var section = new VisualElement();
+            section.style.marginTop = 24;
+            parent.Add(section);
+
+            section.Add(Label("МУЗЫКАЛЬНЫЙ ПЛЕЕР", 18, TextMain, true));
+            _musicPlaylistLabel = Label("", 12, TextDim, true);
+            _musicPlaylistLabel.style.marginTop = 4;
+            section.Add(_musicPlaylistLabel);
+
+            var buttons = new VisualElement();
+            buttons.style.flexDirection = FlexDirection.Row;
+            buttons.style.marginTop = 8;
+            section.Add(buttons);
+            AddPlaylistButton(buttons, "АВТО", -1);
+            AddPlaylistButton(buttons, "START", 0);
+            AddPlaylistButton(buttons, "GENERAL", 1);
+            AddPlaylistButton(buttons, "END", 2);
+
+            _musicTrackLabel = Label("—", 16, AccentSoft, true);
+            _musicTrackLabel.style.marginTop = 10;
+            section.Add(_musicTrackLabel);
+            _musicModeLabel = Label("", 12, TextDim);
+            _musicModeLabel.style.marginTop = 2;
+            section.Add(_musicModeLabel);
+
+            var next = MakeButton("СЛЕДУЮЩИЙ ТРЕК", new Color(0.05f, 0.2f, 0.32f),
+                new Color(0.1f, 0.45f, 0.7f), () =>
+                {
+                    if (_game != null && _game.Audio != null) _game.Audio.NextTrackManual();
+                    RefreshMusicPlayer();
+                });
+            next.style.width = 240;
+            next.style.height = 38;
+            next.style.marginTop = 8;
+            section.Add(next);
+        }
+
+        private void AddPlaylistButton(VisualElement row, string label, int phase)
+        {
+            var button = MakeButton(label, new Color(0.07f, 0.11f, 0.15f),
+                new Color(0.25f, 0.42f, 0.55f), () =>
+                {
+                    if (_game != null && _game.Audio != null) _game.Audio.SetPlaylistOverride(phase);
+                    RefreshMusicPlayer();
+                });
+            button.style.width = 138;
+            button.style.height = 36;
+            button.style.marginRight = 8;
+            var labelElement = button.Q<Label>();
+            if (labelElement != null) labelElement.style.whiteSpace = WhiteSpace.NoWrap;
+            row.Add(button);
+        }
+
+        private void ToggleTutorials()
+        {
+            if (_game == null) return;
+            _game.SetModalTutorials(!_game.ModalTutorialsEnabled);
+            RefreshTutorialsButton();
+        }
+
+        private void RefreshTutorialsButton()
+        {
+            if (_tutorialsButton == null || _game == null) return;
+            var label = _tutorialsButton.Q<Label>();
+            if (label != null) label.text = _game.ModalTutorialsEnabled ? "ВКЛ" : "ВЫКЛ";
+        }
+
+        private void RefreshMusicPlayer()
+        {            if (_game == null || _game.Audio == null) return;
+            var audio = _game.Audio;
+            string mode = audio.PlaylistOverride < 0 ? "АВТО" :
+                audio.PlaylistOverride == 0 ? "START" :
+                audio.PlaylistOverride == 1 ? "GENERAL" : "END";
+            if (_musicPlaylistLabel != null)
+            {
+                _musicPlaylistLabel.text = "ПЛЕЙЛИСТ: " + mode + "   ·   ИГРАЕТ: " + audio.MusicModeName;
+            }
+            if (_musicTrackLabel != null) _musicTrackLabel.text = audio.CurrentTrackName;
+            if (_musicModeLabel != null)
+            {
+                _musicModeLabel.text = audio.GameplayMusicMode
+                    ? "Смена · " + GossnabText.Time(audio.CurrentTrackTime) + " / " +
+                      GossnabText.Time(audio.CurrentTrackLength)
+                    : "Меню · музыкальный фон";
+            }
+        }
+
         public void OpenPause()
         {
             if (_game == null || !_game.Started || _game.IsGameOver || _pauseOpen) return;
             _pauseOpen = true;
             _pauseOverlay.style.display = DisplayStyle.Flex;
+            if (_game != null && _game.Audio != null) _game.Audio.SetPaused(true);
             SetHudVisible(false);
         }
 
@@ -930,6 +1511,7 @@ namespace Gossnab
             if (!_pauseOpen) return;
             _pauseOpen = false;
             _pauseOverlay.style.display = DisplayStyle.None;
+            if (_game != null && _game.Audio != null) _game.Audio.SetPaused(false);
             RestoreHudIfNeeded();
         }
 
@@ -938,6 +1520,8 @@ namespace Gossnab
             _settingsOpen = true;
             _settingsOverlay.style.display = DisplayStyle.Flex;
             RefreshVolumeUI();
+            RefreshMusicPlayer();
+            RefreshTutorialsButton();
         }
 
         public void CloseSettings()
@@ -1021,13 +1605,13 @@ namespace Gossnab
 
             AddDebugButton(grid, "+1000 ₽", () => { _game.Money += 1000; });
             AddDebugButton(grid, "+1 ОТПРАВКА", () => { _game.Delivered++; });
-            AddDebugButton(grid, "99 ОТПРАВОК", () => { _game.Delivered = 99; });
+            AddDebugButton(grid, "29 ОТПРАВОК", () => { _game.Delivered = 29; });
             AddDebugButton(grid, "+1 ОШИБКА", () => _game.AddMistake("DEBUG: тестовая ошибка", 0));
             AddDebugButton(grid, "ИСЦЕЛИТЬ", () => { _game.Health = 100f; });
             AddDebugButton(grid, "ВЫДАТЬ ВСЁ", () => _game.DebugGiveAll());
             AddDebugButton(grid, "ПРЕМИУМ", () => { CloseDebug(); _game.DebugTriggerPremium(); });
             AddDebugButton(grid, "ДОСТАВИТЬ ТЕКУЩУЮ", () => { CloseDebug(); _game.DebugDeliverCurrent(); });
-            AddDebugButton(grid, "ОБНУЛИТЬ РИСК", () => { _game.ContrabandRisk = 0.03f; });
+            AddDebugButton(grid, "ОБНУЛИТЬ РИСК", () => { _game.ContrabandRisk = _game.ContrabandStartRisk; });
             AddDebugButton(grid, "ПОБЕДА", () => _game.DebugWin());
             AddDebugButton(grid, "УВОЛИТЬ", () => _game.DebugLose());
             AddDebugButton(grid, "В МЕНЮ", () => { if (_game != null) _game.ReturnToMainMenu(); });
@@ -1119,7 +1703,7 @@ namespace Gossnab
             content.style.alignItems = Align.FlexStart;
             _introOverlay.Add(content);
 
-            content.Add(Label("OZON  /  НОЧНАЯ СМЕНА", 12, Accent, true));
+            content.Add(Label("OZAN  /  НОЧНАЯ СМЕНА", 12, Accent, true));
             var title = Label("ГОС. СНАБ.", 66, TextMain, true);
             title.style.marginTop = 5;
             content.Add(title);
@@ -1133,7 +1717,7 @@ namespace Gossnab
             content.Add(rule);
 
             var story = Label(
-                "Я устроился в этот грёбаный Ozon.\n\n" +
+                "Я устроился в этот грёбаный Ozan.\n\n" +
                 "Ночная смена, конвейер, стеллажи до потолка. Говорят, если отправить сотню посылок и не сломаться, отсюда можно выйти боссом склада.\n\n" +
                 "Главное — не перепутать коробки. И не разбить стекло. И не попасться с контрабандой.",
                 19, new Color(0.78f, 0.83f, 0.88f));
@@ -1172,7 +1756,7 @@ namespace Gossnab
             _overlays.Add(_eventOverlay);
 
             var card = Panel(new Color(0.035f, 0.055f, 0.075f, 0.99f), 14);
-            card.style.width = 760;
+            card.style.width = 880;
             card.style.flexDirection = FlexDirection.Row;
             card.style.borderTopWidth = 1;
             card.style.borderBottomWidth = 1;
@@ -1200,9 +1784,30 @@ namespace Gossnab
             card.Add(content);
 
             content.Add(Label("ВАЖНО ЗНАТЬ", 11, TextDim, true));
+            _eventImage = new Image();
+            _eventImage.style.width = Length.Percent(100f);
+            _eventImage.style.height = 310;
+            _eventImage.style.marginTop = 10;
+            _eventImage.style.marginBottom = 16;
+            _eventImage.scaleMode = ScaleMode.ScaleToFit;
+            _eventImage.style.display = DisplayStyle.None;
+            content.Add(_eventImage);
+
+            var titleRow = new VisualElement();
+            titleRow.style.flexDirection = FlexDirection.Row;
+            titleRow.style.alignItems = Align.Center;
+            titleRow.style.marginTop = 5;
+            content.Add(titleRow);
+
+            _eventIconBadge = MakeIconBadge("trait_normal", 58, Accent);
+            _eventIconBadge.style.marginRight = 14;
+            _eventIconBadge.style.marginBottom = 0;
+            _eventIconBadge.style.display = DisplayStyle.None;
+            titleRow.Add(_eventIconBadge);
+
             _eventTitle = Label("СОБЫТИЕ", 32, TextMain, true);
-            _eventTitle.style.marginTop = 5;
-            content.Add(_eventTitle);
+            _eventTitle.style.marginTop = 0;
+            titleRow.Add(_eventTitle);
 
             _eventBody = Label("", 16, new Color(0.78f, 0.84f, 0.9f));
             _eventBody.style.whiteSpace = WhiteSpace.Normal;
@@ -1212,17 +1817,58 @@ namespace Gossnab
             var footer = new VisualElement();
             footer.style.flexDirection = FlexDirection.Row;
             footer.style.alignItems = Align.Center;
+            footer.style.justifyContent = Justify.FlexEnd;
             footer.style.marginTop = 26;
             content.Add(footer);
-            footer.Add(Keycap("ПРОБЕЛ"));
-            var continueLabel = Label("продолжить", 13, TextDim);
-            continueLabel.style.marginLeft = 9;
-            footer.Add(continueLabel);
 
-            var button = MakeButton("ПОНЯТНО", new Color(0.06f, 0.28f, 0.44f), new Color(0.07f, 0.4f, 0.65f), CloseEvent);
-            button.style.marginLeft = 30;
-            button.style.width = 180;
-            footer.Add(button);
+            var actionColumn = new VisualElement();
+            actionColumn.style.width = 260;
+            footer.Add(actionColumn);
+
+            _eventHoldButton = MakeButton("ПОНЯТНО", new Color(0.06f, 0.28f, 0.44f),
+                new Color(0.07f, 0.4f, 0.65f), null);
+            _eventHoldButton.style.width = Length.Percent(100f);
+            _eventHoldButton.style.height = 48;
+            _eventHoldButton.tooltip = "Удерживайте кнопку полсекунды, чтобы закрыть";
+            _eventHoldLabel = _eventHoldButton.Q<Label>();
+            _eventHoldButton.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                _eventHolding = true;
+                _eventHoldTime = 0f;
+            });
+            _eventHoldButton.RegisterCallback<PointerUpEvent>(evt =>
+            {
+                _eventHolding = false;
+                _eventHoldTime = 0f;
+                ResetEventHoldLabel();
+            });
+            _eventHoldButton.RegisterCallback<PointerLeaveEvent>(evt =>
+            {
+                _eventHolding = false;
+                _eventHoldTime = 0f;
+                ResetEventHoldLabel();
+            });
+            actionColumn.Add(_eventHoldButton);
+
+            var track = new VisualElement();
+            track.style.height = 5;
+            track.style.marginTop = 7;
+            track.style.backgroundColor = new Color(0.08f, 0.12f, 0.16f);
+            Radius(track, 3);
+            actionColumn.Add(track);
+
+            _eventHoldFill = new VisualElement();
+            _eventHoldFill.style.height = 5;
+            _eventHoldFill.style.width = Length.Percent(0f);
+            _eventHoldFill.style.backgroundColor = Accent;
+            Radius(_eventHoldFill, 3);
+            track.Add(_eventHoldFill);
+        }
+
+        private void ResetEventHoldLabel()
+        {
+            if (_eventHoldLabel != null) _eventHoldLabel.text = "ПОНЯТНО";
+            if (_eventHoldFill != null) _eventHoldFill.style.width = Length.Percent(0f);
         }
 
         private void BuildShop()
@@ -1278,11 +1924,18 @@ namespace Gossnab
             line.style.marginBottom = 10;
             window.Add(line);
 
+            var shopScroll = new ScrollView(ScrollViewMode.Vertical);
+            shopScroll.style.flexGrow = 1;
+            shopScroll.style.maxHeight = 650;
+            shopScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            shopScroll.verticalScrollerVisibility = ScrollerVisibility.Auto;
+            window.Add(shopScroll);
+
             _shopGrid = new VisualElement();
             _shopGrid.style.flexDirection = FlexDirection.Row;
             _shopGrid.style.flexWrap = Wrap.Wrap;
             _shopGrid.style.justifyContent = Justify.SpaceBetween;
-            window.Add(_shopGrid);
+            shopScroll.Add(_shopGrid);
 
             _shopNotice = Label("", 13, Success, true);
             _shopNotice.style.marginTop = 4;
@@ -1360,7 +2013,7 @@ namespace Gossnab
             var titleBlock = new VisualElement();
             header.Add(titleBlock);
             titleBlock.Add(Label("ЖУРНАЛ СМЕНЫ", 38, PaperInk, true));
-            titleBlock.Add(Label("OZON · СОРТИРОВОЧНЫЙ ЦЕНТР · НОЧНАЯ СМЕНА", 13, PaperMuted, true));
+            titleBlock.Add(Label("OZAN · СОРТИРОВОЧНЫЙ ЦЕНТР · НОЧНАЯ СМЕНА", 13, PaperMuted, true));
 
             var closeButton = MakeButton("ЗАКРЫТЬ", new Color(0.2f, 0.16f, 0.11f), new Color(0.45f, 0.33f, 0.2f), CloseJournal);
             closeButton.style.width = 150;
@@ -1465,11 +2118,16 @@ namespace Gossnab
         public void OpenJournal()
         {
             if (IsBlocking) return;
+            if (_game == null || !_game.HasJournal)
+            {
+                ShowToast("Купите журнал смены в магазине.", new Color(1f, 0.72f, 0.35f), 3f);
+                return;
+            }
             _journalOpen = true;
             _journalOpenedFrame = Time.frameCount;
             _journalOverlay.style.display = DisplayStyle.Flex;
             SetHudVisible(false);
-            BuildJournalContent();
+            BuildGuidePages();
         }
 
         public void CloseJournal()
@@ -1499,24 +2157,75 @@ namespace Gossnab
 
         public void ShowEvent(string title, string body, string buttonText, Color accent)
         {
-            ShowEvent(title, body, buttonText, accent, null);
+            ShowEvent(title, body, buttonText, accent, (Action)null);
+        }
+
+        public void ShowEvent(string title, string body, string buttonText, Color accent, string imageKey)
+        {
+            ShowEvent(title, body, buttonText, accent, LoadTutorialImage(imageKey), null, null);
+        }
+
+        public void ShowEvent(string title, string body, string buttonText, Color accent,
+            string imageKey, string iconKey)
+        {
+            ShowEvent(title, body, buttonText, accent, LoadTutorialImage(imageKey), iconKey, null);
         }
 
         public void ShowEvent(string title, string body, string buttonText, Color accent, Action onClose)
+        {
+            ShowEvent(title, body, buttonText, accent, null, null, onClose);
+        }
+
+        public void ShowEvent(string title, string body, string buttonText, Color accent,
+            Texture2D image, Action onClose)
+        {
+            ShowEvent(title, body, buttonText, accent, image, null, onClose);
+        }
+
+        public void ShowEvent(string title, string body, string buttonText, Color accent,
+            Texture2D image, string iconKey, Action onClose)
         {
             _eventOpen = true;
             _eventTitle.text = title;
             _eventBody.text = body;
             _eventAccent.style.backgroundColor = accent;
             _eventOnClose = onClose;
+            _eventHolding = false;
+            _eventHoldTime = 0f;
+            ResetEventHoldLabel();
+            if (_eventImage != null)
+            {
+                _eventImage.image = image;
+                _eventImage.style.display = image != null ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            if (_eventIconBadge != null)
+            {
+                bool hasIcon = !string.IsNullOrEmpty(iconKey);
+                _eventIconBadge.style.display = hasIcon ? DisplayStyle.Flex : DisplayStyle.None;
+                if (hasIcon)
+                {
+                    _eventIconBadge.style.backgroundImage =
+                        new StyleBackground(IconFactory.GetTexture(iconKey));
+                }
+            }
+            _eventOverlay.BringToFront();
             _eventOverlay.style.display = DisplayStyle.Flex;
             SetHudVisible(false);
+        }
+
+        private static Texture2D LoadTutorialImage(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            return Resources.Load<Texture2D>("Tutorials/" + key);
         }
 
         public void CloseEvent()
         {
             if (!_eventOpen) return;
             _eventOpen = false;
+            _eventHolding = false;
+            _eventHoldTime = 0f;
+            ResetEventHoldLabel();
             _eventOverlay.style.display = DisplayStyle.None;
             RestoreHudIfNeeded();
             var callback = _eventOnClose;
@@ -1529,6 +2238,9 @@ namespace Gossnab
             _endOpen = true;
             _introOpen = false;
             _mainMenuOpen = false;
+            _difficultyOpen = false;
+            _difficultyDetailsOpen = false;
+            _tutorialChoiceOpen = false;
             _pauseOpen = false;
             _settingsOpen = false;
             _debugOpen = false;
@@ -1536,6 +2248,9 @@ namespace Gossnab
             _journalOpen = false;
             _eventOpen = false;
             if (_mainMenuOverlay != null) _mainMenuOverlay.style.display = DisplayStyle.None;
+            if (_difficultyOverlay != null) _difficultyOverlay.style.display = DisplayStyle.None;
+            if (_difficultyDetailsOverlay != null) _difficultyDetailsOverlay.style.display = DisplayStyle.None;
+            if (_tutorialChoiceOverlay != null) _tutorialChoiceOverlay.style.display = DisplayStyle.None;
             if (_pauseOverlay != null) _pauseOverlay.style.display = DisplayStyle.None;
             if (_settingsOverlay != null) _settingsOverlay.style.display = DisplayStyle.None;
             if (_debugOverlay != null) _debugOverlay.style.display = DisplayStyle.None;
@@ -1548,7 +2263,9 @@ namespace Gossnab
             _endBody.text = body;
             _endAccent.style.backgroundColor = win ? Success : Danger;
             _endTitle.style.color = win ? new Color(0.75f, 1f, 0.82f) : TextMain;
-            _endStats.text = "ОТПРАВЛЕНО: " + _game.Delivered + " / 100     ОШИБКИ: " + _game.Errors + " / 5     ЗАРПЛАТА: " + GossnabText.Money(_game.Money);
+            _endStats.text = "ОТПРАВЛЕНО: " + _game.Delivered + " / " + _game.TargetDeliveries +
+                             "     ОШИБКИ: " + _game.Errors + " / " + _game.MaxErrors +
+                             "     ЗАРПЛАТА: " + GossnabText.Money(_game.Money);
             _endOverlay.style.display = DisplayStyle.Flex;
             SetHudVisible(false);
         }
@@ -1556,8 +2273,28 @@ namespace Gossnab
         public void SetPrompt(bool visible, string text)
         {
             if (_promptPanel == null) return;
-            _promptPanel.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
-            if (visible) _promptLabel.text = text;
+            if (!visible || string.IsNullOrEmpty(text))
+            {
+                _promptPanel.style.display = DisplayStyle.None;
+                return;
+            }
+
+            string key = "";
+            string body = text;
+            if (text.Length > 2 && text[0] == '[')
+            {
+                int close = text.IndexOf(']');
+                if (close > 1)
+                {
+                    key = text.Substring(1, close - 1);
+                    body = text.Substring(close + 1).Trim();
+                }
+            }
+
+            _promptKeyPanel.style.display = string.IsNullOrEmpty(key) ? DisplayStyle.None : DisplayStyle.Flex;
+            if (!string.IsNullOrEmpty(key)) _promptKey.text = key;
+            _promptLabel.text = body;
+            _promptPanel.style.display = DisplayStyle.Flex;
         }
 
         public void SetCrosshairActive(bool active)
@@ -1629,8 +2366,71 @@ namespace Gossnab
                 return;
             }
             HandleOverlayInput();
-            if (!IsBlocking) RefreshHud();
+            if (!IsBlocking && Time.unscaledTime >= _nextHudRefresh)
+            {
+                _nextHudRefresh = Time.unscaledTime + 0.1f;
+                RefreshHud();
+            }
             HandlePointerClicks();
+            if (_eventOpen) UpdateEventHold();
+            if (_settingsOpen && Time.unscaledTime >= _nextMusicUiRefresh)
+            {
+                _nextMusicUiRefresh = Time.unscaledTime + 0.4f;
+                RefreshMusicPlayer();
+            }
+        }
+
+        private void UpdateEventHold()
+        {
+            if (!_eventOpen || _eventHoldButton == null || Mouse.current == null) return;
+
+            bool over = false;
+            var panel = _root != null ? _root.panel : null;
+            if (panel != null)
+            {
+                Vector2 mouse = Mouse.current.position.ReadValue();
+                Vector2 screen = new Vector2(mouse.x, Screen.height - mouse.y);
+                Vector2 point = RuntimePanelUtils.ScreenToPanel(panel, screen);
+                over = _eventHoldButton.worldBound.Contains(point);
+            }
+
+            if (!_eventHolding && Mouse.current.leftButton.wasPressedThisFrame && over)
+            {
+                _eventHolding = true;
+                _eventHoldTime = 0f;
+            }
+
+            if (!Mouse.current.leftButton.isPressed)
+            {
+                if (_eventHolding)
+                {
+                    _eventHolding = false;
+                    _eventHoldTime = 0f;
+                    ResetEventHoldLabel();
+                }
+                return;
+            }
+            if (!_eventHolding) return;
+            if (panel != null && !over)
+            {
+                _eventHolding = false;
+                _eventHoldTime = 0f;
+                ResetEventHoldLabel();
+                return;
+            }
+
+            _eventHoldTime += Time.unscaledDeltaTime;
+            float progress = Mathf.Clamp01(_eventHoldTime / EventHoldSeconds);
+            if (_eventHoldFill != null)
+            {
+                _eventHoldFill.style.width = Length.Percent(progress * 100f);
+            }
+            if (_eventHoldTime >= EventHoldSeconds)
+            {
+                _eventHolding = false;
+                _eventHoldTime = 0f;
+                CloseEvent();
+            }
         }
 
         private void UpdatePersistentEffects()
@@ -1684,7 +2484,7 @@ namespace Gossnab
 
             if (_mainMenuOpen)
             {
-                if (space) StartStoryFromMenu();
+                if (space) ShowDifficulty();
                 return;
             }
 
@@ -1720,11 +2520,6 @@ namespace Gossnab
 
             if (_eventOpen)
             {
-                if (space || esc)
-                {
-                    _uiInputFrame = Time.frameCount;
-                    CloseEvent();
-                }
                 return;
             }
 
@@ -1770,17 +2565,49 @@ namespace Gossnab
             _healthText.text = Mathf.CeilToInt(_game.Health) + " / 100";
             _healthText.style.color = health01 > 0.45f ? new Color(0.02f, 0.07f, 0.04f) : new Color(0.1f, 0.03f, 0.03f);
 
+            float staminaMax = Mathf.Max(1f, _game.StaminaMax);
+            float stamina01 = Mathf.Clamp01(_game.Stamina / staminaMax);
+            if (_staminaFill != null)
+            {
+                _staminaFill.style.width = Length.Percent(stamina01 * 100f);
+                _staminaFill.style.backgroundColor = stamina01 > 0.3f
+                    ? new Color(1f, 0.72f, 0.25f)
+                    : new Color(1f, 0.32f, 0.28f);
+            }
+            if (_staminaText != null)
+            {
+                _staminaText.text = Mathf.CeilToInt(_game.Stamina) + " / " + Mathf.RoundToInt(staminaMax);
+                _staminaText.style.color = stamina01 > 0.3f
+                    ? new Color(1f, 0.78f, 0.35f)
+                    : new Color(1f, 0.42f, 0.38f);
+            }
+            if (_cameraWarning != null)
+            {
+                _cameraWarning.style.display = _game.CamerasActive ? DisplayStyle.Flex : DisplayStyle.None;
+                if (_game.CamerasActive)
+                {
+                    _cameraWarning.text = "КАМЕРЫ: −" +
+                                          Mathf.RoundToInt(_game.IdlePenaltyPerSecond) +
+                                          " ₽/С ЗА ПРОСТОЙ";
+                }
+            }
+
             // Mistakes.
             for (int i = 0; i < _errorPips.childCount; i++)
             {
+                bool visible = i < _game.MaxErrors;
+                _errorPips[i].style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
                 _errorPips[i].style.backgroundColor = i < _game.Errors ? Danger : new Color(0.18f, 0.22f, 0.26f);
             }
 
             // Money.
             _moneyLabel.text = GossnabText.Money(_game.Money);
             _moneyLabel.style.color = _game.Money < 0 ? Danger : new Color(0.5f, 1f, 0.65f);
-            _deliveredLabel.text = _game.Delivered + " / 100";
+            _deliveredLabel.text = _game.Delivered + " / " + _game.TargetDeliveries;
             _pillsLabel.text = _game.Pills > 0 ? "ТАБЛЕТКИ: " + _game.Pills + "   [H]" : "";
+            _ladderRow.style.display = _game.HasLadder && !_game.IsLadderDeployed
+                ? DisplayStyle.Flex
+                : DisplayStyle.None;
 
             // Orders.
             bool hasNormal = _game.NormalOrder != null;
@@ -1796,6 +2623,7 @@ namespace Gossnab
             {
                 UpdatePremiumCard(_game.PremiumOrder);
             }
+            UpdatePvzCard();
 
             // Timer.
             Order timerOrder = _game.PremiumOrder ?? _game.NormalOrder;
@@ -1827,7 +2655,7 @@ namespace Gossnab
             {
                 var carried = _game.Player.CarriedPackage;
                 float weight01 = Mathf.Clamp01(carried.Info.Weight / 55f);
-                if (carried.Info.Trait == CargoTrait.Heavy || carried.Info.Weight >= 28f)
+                if (carried.Info.HasTrait(CargoTrait.Heavy) || carried.Info.Weight >= 28f)
                 {
                     condition += 0.05f + weight01 * 0.1f;
                 }
@@ -1842,11 +2670,10 @@ namespace Gossnab
 
             // Prompt.
             bool showPrompt = _game.Player != null && _game.Player.HasPrompt;
-            _promptPanel.style.display = showPrompt ? DisplayStyle.Flex : DisplayStyle.None;
-            if (showPrompt) _promptLabel.text = _game.Player.PromptText;
+            SetPrompt(showPrompt, showPrompt ? _game.Player.PromptText : "");
 
             // Journal tab hint stays visible only when an order exists.
-            _tabHint.style.display = hasNormal ? DisplayStyle.Flex : DisplayStyle.None;
+            _tabHint.style.display = hasNormal && _game.HasJournal ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void UpdateOrderCard(Order order)
@@ -1856,8 +2683,12 @@ namespace Gossnab
             _orderHeaderNumber.text = "#" + p.Info.Number;
             _orderRack.text = p.Info.RackCode;
             _orderInfo.text = p.Info.SectionName + "\n" + p.Info.Weight.ToString("0") + " кг · " + p.Info.Content;
-            _orderTrait.text = "● " + p.Info.TraitName + "   ·   " + GossnabText.Time(order.TimeLeft);
+            _orderTrait.text = "● " + p.Info.TraitNameFull + "   ·   " + GossnabText.Time(order.TimeLeft);
             _orderTrait.style.color = p.Info.TraitColor;
+            if (_orderReward != null)
+            {
+                _orderReward.text = "К ОПЛАТЕ: " + GossnabText.Money(_game.EstimateReward(order));
+            }
 
             if (_shownOrderPackage != p)
             {
@@ -1865,16 +2696,46 @@ namespace Gossnab
                 _orderStickers.Clear();
                 _orderStickers.Add(MakeIconBadge(IconFactory.SectionKey(p.Info.Section), 42, p.Info.SectionColor));
                 _orderStickers.Add(MakeIconBadge(IconFactory.TraitKey(p.Info.Trait), 42, p.Info.TraitColor));
+                if (p.Info.HasSecondaryTrait)
+                {
+                    _orderStickers.Add(MakeIconBadge(IconFactory.TraitKey(p.Info.SecondaryTrait), 42,
+                        p.Info.SecondaryTraitColor));
+                }
             }
         }
 
-        private void UpdatePremiumCard(Order order)
+        private void UpdatePvzCard()
         {
+            if (_pvzCard == null) return;
+            _pvzCard.style.display = _game.PvzActive ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!_game.PvzActive) return;
+
+            var order = _game.PvzOrder;
+            if (order == null || order.Target == null)
+            {
+                _pvzTime.text = "--:--";
+                _pvzInfo.text = "ЖДЁМ КЛИЕНТА";
+                _pvzReward.text = "";
+                return;
+            }
+
             var p = order.Target;
+            _pvzTime.text = GossnabText.Time(order.TimeLeft);
+            _pvzInfo.text = (order.IsPremium ? "ПРЕМИУМ-КЛИЕНТ · " : "") +
+                            "#" + p.Info.Number + " · " + p.Info.RackCode;
+            _pvzReward.text = "К ОПЛАТЕ: " + GossnabText.Money(_game.EstimateReward(order));
+        }
+
+        private void UpdatePremiumCard(Order order)
+        {            var p = order.Target;
             if (p == null) return;
             _premiumNumber.text = "#" + p.Info.Number;
             _premiumRack.text = "· " + p.Info.RackCode + " · " + p.Info.Weight.ToString("0") + " кг";
             _premiumTime.text = GossnabText.Time(order.TimeLeft);
+            if (_premiumReward != null)
+            {
+                _premiumReward.text = "К ОПЛАТЕ: " + GossnabText.Money(_game.EstimateReward(order));
+            }
             if (_shownPremiumPackage != p)
             {
                 _shownPremiumPackage = p;
@@ -1887,10 +2748,21 @@ namespace Gossnab
         private void BuildShopContent()
         {
             _shopGrid.Clear();
-            int hotkeyIndex = 1;
-            for (int i = 0; i < _game.ShopItems.Count; i++)
+            BuildShopDisplayList();
+            string currentCategory = null;
+            for (int i = 0; i < _shopDisplayItems.Count; i++)
             {
-                var item = _game.ShopItems[i];
+                var item = _shopDisplayItems[i];
+                string category = ShopCategory(item.Id);
+                if (category != currentCategory)
+                {
+                    currentCategory = category;
+                    var heading = Label(category, 15, TextMain, true);
+                    heading.style.width = Length.Percent(100f);
+                    heading.style.marginTop = i == 0 ? 0 : 10;
+                    heading.style.marginBottom = 5;
+                    _shopGrid.Add(heading);
+                }
                 bool owned = item.OneTime && _game.IsOwned(item.Id);
                 int price = _game.GetPrice(item);
                 bool canBuy = !owned && _game.Money >= price;
@@ -1962,7 +2834,55 @@ namespace Gossnab
                 }
                 content.Add(buy);
 
-                hotkeyIndex++;
+            }
+        }
+
+        private void BuildShopDisplayList()
+        {
+            _shopDisplayItems.Clear();
+            string[] order =
+            {
+                "rohlja", "sneakers", "hazmat", "ladder", "vest", "cap", "detector", "phone",
+                "forklift", "forklift_upgrade", "scanner", "autoscanner",
+                "koly_upgrade",
+                "pills", "energy", "treatment",
+                "journal",
+                "pvz_camera", "pvz_fitting"
+            };
+            for (int i = 0; i < order.Length; i++)
+            {
+                var item = _game.FindShopItem(order[i]);
+                if (item != null) _shopDisplayItems.Add(item);
+            }
+            for (int i = 0; i < _game.ShopItems.Count; i++)
+            {
+                var item = _game.ShopItems[i];
+                if (!_shopDisplayItems.Contains(item)) _shopDisplayItems.Add(item);
+            }
+        }
+
+        private string ShopCategory(string id)
+        {
+            switch (id)
+            {
+                case "forklift":
+                case "forklift_upgrade":
+                case "scanner":
+                case "autoscanner":
+                    return "ТЕХНИКА";
+                case "koly_upgrade":
+                    return "УЛУЧШЕНИЯ";
+                case "pills":
+                case "energy":
+                case "treatment":
+                    return "РАСХОДНИКИ";
+                case "journal":
+                    return "СЕРВИС";
+                case "pvz_camera":
+                case "pvz_fitting":
+                    return "ПВЗ";
+                default:
+                    return "СНАРЯЖЕНИЕ";
             }
         }
 
@@ -1980,9 +2900,9 @@ namespace Gossnab
             else if (kb.digit8Key.wasPressedThisFrame) index = 7;
             else if (kb.digit9Key.wasPressedThisFrame) index = 8;
             else if (kb.digit0Key.wasPressedThisFrame) index = 9;
-            if (index < 0 || index >= _game.ShopItems.Count) return;
+            if (index < 0 || index >= _shopDisplayItems.Count) return;
 
-            var item = _game.ShopItems[index];
+            var item = _shopDisplayItems[index];
             if (_game.PurchaseItem(item.Id))
             {
                 if (_game.IsGameOver) CloseShop();
@@ -1995,8 +2915,7 @@ namespace Gossnab
         }
 
         private void BuildJournalContent()
-        {
-            _journalBody.Clear();
+        {            _journalBody.Clear();
             Order order = _game.PremiumOrder ?? _game.NormalOrder;
             if (order == null || order.Target == null)
             {
@@ -2053,6 +2972,11 @@ namespace Gossnab
             bigBox.Add(stickerRow);
             stickerRow.Add(MakeIconBadge(IconFactory.SectionKey(p.Info.Section), 46, p.Info.SectionColor));
             stickerRow.Add(MakeIconBadge(IconFactory.TraitKey(p.Info.Trait), 46, p.Info.TraitColor));
+            if (p.Info.HasSecondaryTrait)
+            {
+                stickerRow.Add(MakeIconBadge(IconFactory.TraitKey(p.Info.SecondaryTrait), 46,
+                    p.Info.SecondaryTraitColor));
+            }
 
             var headerInfo = new VisualElement();
             headerInfo.style.flexGrow = 1;
@@ -2061,7 +2985,7 @@ namespace Gossnab
             headerInfo.Add(num);
             var sect = Label(p.Info.SectionName, 16, PaperInk, true);
             headerInfo.Add(sect);
-            var trait = Label(p.Info.TraitName, 24, PaperInk, true);
+            var trait = Label(p.Info.TraitNameFull, 24, PaperInk, true);
             trait.style.marginTop = 7;
             headerInfo.Add(trait);
             var premium = Label(order.IsPremium ? "ПРЕМИУМ-ЗАКАЗ · ОСОБЫЙ ТАЙМЕР" : "ОБЫЧНЫЙ ЗАКАЗ", 14,
@@ -2087,11 +3011,11 @@ namespace Gossnab
             explanation.style.marginTop = 7;
             left.Add(explanation);
 
-            if (p.Info.Trait == CargoTrait.Contraband)
+            if (p.Info.HasTrait(CargoTrait.Contraband))
             {
                 var risk = Label("Текущий риск на ленте: " + Mathf.RoundToInt(_game.EffectiveContrabandRisk * 100f) + "%" +
                                  (_game.HasDetector ? "  (детектор ослаблен)" : "") +
-                                 "\nНе хотите рисковать — выбросьте посылку в мусорный контейнер.", 15,
+                                 "\nНе хотите рисковать — выбросьте посылку в мусорный контейнер: денег за это не дадут.", 15,
                     PaperRed, true);
                 risk.style.whiteSpace = WhiteSpace.Normal;
                 risk.style.marginTop = 10;
@@ -2122,7 +3046,9 @@ namespace Gossnab
             AddLegendRow(right, IconFactory.SectionKey(PackageSection.Premium), new Color(0.65f, 0.48f, 0.1f),
                 "Премиум-зона");
             AddLegendRow(right, IconFactory.TraitKey(CargoTrait.Heavy), new Color(0.8f, 0.48f, 0.1f),
-                "Тяжёлый груз. Замедляет, вредит здоровью. Нужна рохля или помощь Коли.");
+                "Тяжёлый груз. Каждую секунду 5% шанс надорвать спину (−40 HP). Нужна рохля или помощь Коли.");
+            AddLegendRow(right, IconFactory.TraitKey(CargoTrait.Valuable), new Color(0.2f, 0.7f, 0.6f),
+                "Ценный груз. В мусоре можно забрать содержимое дороже заказа, но есть 5% шанс штрафа.");
             AddLegendRow(right, IconFactory.TraitKey(CargoTrait.Glass), new Color(0.1f, 0.5f, 0.72f),
                 "Стекло бьётся от удара или броска. Штраф за ущерб.");
             AddLegendRow(right, IconFactory.TraitKey(CargoTrait.Fragile), new Color(0.68f, 0.48f, 0.12f),
@@ -2133,6 +3059,239 @@ namespace Gossnab
                 "Контрабанда. Риск быть пойманным, успех оплачивается x4.");
             AddLegendRow(right, IconFactory.TraitKey(CargoTrait.Premium), new Color(0.65f, 0.48f, 0.1f),
                 "Премиум. Срочный отдельный таймер.");
+        }
+
+        private void BuildGuidePages()
+        {
+            _journalBody.Clear();
+            _journalBody.style.flexDirection = FlexDirection.Column;
+
+            var nav = new VisualElement();
+            nav.style.flexDirection = FlexDirection.Row;
+            nav.style.alignItems = Align.Center;
+            nav.style.marginBottom = 10;
+            _journalBody.Add(nav);
+
+            var prev = MakeButton("◀", new Color(0.18f, 0.15f, 0.1f), new Color(0.45f, 0.36f, 0.2f),
+                () => SetGuidePage(_guidePage - 1));
+            prev.style.width = 58;
+            prev.style.height = 38;
+            nav.Add(prev);
+
+            var pageLabel = Label("СТРАНИЦА " + (_guidePage + 1) + " / 2", 14, PaperMuted, true);
+            pageLabel.style.marginLeft = 14;
+            pageLabel.style.marginRight = 14;
+            nav.Add(pageLabel);
+
+            var next = MakeButton("▶", new Color(0.18f, 0.15f, 0.1f), new Color(0.45f, 0.36f, 0.2f),
+                () => SetGuidePage(_guidePage + 1));
+            next.style.width = 58;
+            next.style.height = 38;
+            nav.Add(next);
+
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexGrow = 1;
+            scroll.style.width = Length.Percent(100f);
+            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            _journalBody.Add(scroll);
+
+            var content = new VisualElement();
+            content.style.paddingRight = 12;
+            scroll.Add(content);
+
+            if (_guidePage == 0)
+            {
+                content.Add(Label("ЗНАЧКИ", 24, PaperInk, true));
+                var intro = Label("Короткая расшифровка того, что напечатано на бирке и в карточке товара.",
+                    14, PaperMuted);
+                intro.style.whiteSpace = WhiteSpace.Normal;
+                intro.style.marginBottom = 10;
+                content.Add(intro);
+
+                AddLegendRow(content, IconFactory.SectionKey(PackageSection.Oversized), new Color(0.8f, 0.5f, 0.12f),
+                    "Крупногабаритный груз.");
+                AddLegendRow(content, IconFactory.SectionKey(PackageSection.Medium), new Color(0.2f, 0.62f, 0.28f),
+                    "Средний груз.");
+                AddLegendRow(content, IconFactory.SectionKey(PackageSection.Small), new Color(0.15f, 0.48f, 0.8f),
+                    "Малый груз.");
+                AddLegendRow(content, IconFactory.SectionKey(PackageSection.Premium), new Color(0.65f, 0.48f, 0.1f),
+                    "Премиум-зона и премиум-клиент ПВЗ.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Heavy), new Color(0.8f, 0.48f, 0.1f),
+                    "Тяжёлый. Медленнее идти, 5% шанс травмы за секунду. Нужна рохля, погрузчик или Коля.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Valuable), new Color(0.2f, 0.7f, 0.6f),
+                    "Ценный. В мусоре даёт больше денег, чем обычный.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Glass), new Color(0.1f, 0.5f, 0.72f),
+                    "Стекло. Бьётся от удара или броска.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Fragile), new Color(0.68f, 0.48f, 0.12f),
+                    "Хрупкий. Мнётся при падении, оплата снижается.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Radioactive), new Color(0.28f, 0.56f, 0.12f),
+                    "Радиоактивный. Без ХБЗ отнимает здоровье при переноске.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
+                    "Опасный. На ленте и в ПВЗ может привести к увольнению, при успехе платят x4.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Premium), new Color(0.65f, 0.48f, 0.1f),
+                    "Премиум. Срочный заказ с отдельным таймером.");
+
+                content.Add(Label("РИСКИ", 24, PaperInk, true));
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
+                    "Контрабанда на ленте: " + Mathf.RoundToInt(_game.EffectiveContrabandRisk * 100f) + "%.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Valuable), new Color(0.2f, 0.7f, 0.6f),
+                    "Кража ценного: " + Mathf.RoundToInt(_game.ValuableTheftChance * 100f) +
+                    "%, обычного: " + Mathf.RoundToInt(_game.RegularTheftChance * 100f) + "%. Риск растёт с каждой кражей.");
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Heavy), new Color(0.8f, 0.48f, 0.1f),
+                    "Травма спины: 5% за секунду, урон " + Mathf.RoundToInt(_game.HeavyInjuryDamage) + " HP.");
+                AddLegendRow(content, IconFactory.ShopKey("pills"), new Color(0.9f, 0.4f, 0.45f),
+                    "Ошибки: " + _game.Errors + " / " + _game.MaxErrors + ". Штрафы: ×" +
+                    _game.FineMultiplier.ToString("0.00") + ".");
+            }
+            else
+            {
+                content.Add(Label("УСЛУГИ", 24, PaperInk, true));
+                var intro = Label("Что можно купить и как это помогает в смене.", 14, PaperMuted);
+                intro.style.marginBottom = 10;
+                content.Add(intro);
+
+                AddLegendRow(content, IconFactory.ShopKey("colleague"), new Color(0.7f, 0.6f, 1f),
+                    "Коля: " + GossnabText.Money(_game.ColleaguePrice) + ". " +
+                    (_game.KolyFired ? "Уволен до конца смены." : _game.KolyAcceptsAnyGoods
+                        ? "Берёт любой заказ."
+                        : "Только тяжёлый и крупногабаритный груз."));
+                AddLegendRow(content, IconFactory.ShopKey("forklift"), new Color(1f, 0.72f, 0.2f),
+                    "Погрузчик: " + _game.ForkliftPrice + " ₽. Любой груз без затрат стамины.");
+                AddLegendRow(content, IconFactory.ShopKey("forklift_upgrade"), new Color(1f, 0.55f, 0.22f),
+                    "Улучшение погрузчика: 3500 ₽. Скорость выше бега.");
+                AddLegendRow(content, IconFactory.ShopKey("koly_upgrade"), new Color(0.8f, 0.7f, 1f),
+                    "Апгрейд Коли: 400 ₽. Любые заказы, цена помощи вдвое ниже.");
+                AddLegendRow(content, IconFactory.ShopKey("journal"), new Color(0.75f, 0.65f, 0.4f),
+                    "Журнал смены: 700 ₽. Открывается на TAB.");
+
+                content.Add(Label("ТАЙМЕРЫ", 24, PaperInk, true));
+                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Premium), new Color(0.65f, 0.48f, 0.1f),
+                    "Обычный заказ: " + Mathf.RoundToInt(_game.NormalOrderBase * _game.OrderTimeScale) +
+                    " сек. Премиум: " + Mathf.RoundToInt(_game.PremiumOrderBase * _game.OrderTimeScale) + " сек.");
+                AddLegendRow(content, IconFactory.SectionKey(PackageSection.Medium), new Color(0.2f, 0.62f, 0.28f),
+                    "Каждую треть смены таймеры уменьшаются на 10%. На хардкоре после 90-й — ещё на 15%.");
+                AddLegendRow(content, IconFactory.ShopKey("phone"), new Color(0.45f, 0.9f, 0.85f),
+                    "Телефон добавляет 30% времени на премиум-заказ.");
+
+                if (_game.PvzActive)
+                {
+                    content.Add(Label("ПВЗ", 24, PaperInk, true));
+                    AddLegendRow(content, IconFactory.ShopKey("pvz_camera"), new Color(0.45f, 0.85f, 1f),
+                        "ПВЗ: клиенты приходят за заказами. Таймер 1:30, оплата отдельно.");
+                    AddLegendRow(content, IconFactory.ShopKey("pvz_fitting"), new Color(0.85f, 0.7f, 1f),
+                        "Камера ПВЗ: +20% времени. Примерочные: +10 секунд между клиентами.");
+                    AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
+                        "Контрабанда в ПВЗ может привести к увольнению.");
+                }
+            }
+        }
+
+        private void SetGuidePage(int page)
+        {
+            _guidePage = Mathf.Clamp(page, 0, 1);
+            BuildGuidePages();
+        }
+
+        private void BuildGuideContent()
+        {
+            _journalBody.Clear();
+            _journalBody.style.flexDirection = FlexDirection.Column;
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexGrow = 1;
+            scroll.style.width = Length.Percent(100f);
+            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            _journalBody.Add(scroll);
+
+            var content = new VisualElement();
+            content.style.paddingRight = 12;
+            scroll.Add(content);
+
+            content.Add(Label("СПРАВОЧНИК СМЕНЫ", 32, PaperInk, true));
+            var intro = Label("Здесь только значки, проценты и услуги. Информация о конкретном товаре — в карточке справа.",
+                14, PaperMuted);
+            intro.style.whiteSpace = WhiteSpace.Normal;
+            intro.style.marginTop = 4;
+            intro.style.marginBottom = 14;
+            content.Add(intro);
+
+            content.Add(Label("ЗНАЧКИ", 22, PaperInk, true));
+            AddLegendRow(content, IconFactory.SectionKey(PackageSection.Oversized), new Color(0.8f, 0.5f, 0.12f),
+                "Крупногабаритная секция. Тяжёлые и большие коробки.");
+            AddLegendRow(content, IconFactory.SectionKey(PackageSection.Medium), new Color(0.2f, 0.62f, 0.28f),
+                "Средняя секция.");
+            AddLegendRow(content, IconFactory.SectionKey(PackageSection.Small), new Color(0.15f, 0.48f, 0.8f),
+                "Малая секция.");
+            AddLegendRow(content, IconFactory.SectionKey(PackageSection.Premium), new Color(0.65f, 0.48f, 0.1f),
+                "Премиум-зона и премиум-клиент ПВЗ.");
+            AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Heavy), new Color(0.8f, 0.48f, 0.1f),
+                "Тяжёлый груз. Каждую секунду 5% шанс надорвать спину. Урон: " +
+                Mathf.RoundToInt(_game.HeavyInjuryDamage) + " HP. Рохля и Коля помогают.");
+            AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Valuable), new Color(0.2f, 0.7f, 0.6f),
+                "Ценный груз. В мусоре можно забрать содержимое дороже заказа.");
+            AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Glass), new Color(0.1f, 0.5f, 0.72f),
+                "Стекло бьётся от удара или броска.");
+            AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Fragile), new Color(0.68f, 0.48f, 0.12f),
+                "Хрупкий груз мнётся при падении, оплата снижается.");
+            AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Radioactive), new Color(0.28f, 0.56f, 0.12f),
+                "Радиация. Без ХБЗ здоровье падает при переноске.");
+            AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
+                "Опасный/контрабандный груз. На ленте или в ПВЗ есть риск увольнения, успешная оплата x4.");
+            AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Premium), new Color(0.65f, 0.48f, 0.1f),
+                "Премиум-заказ. Отдельный таймер.");
+
+            content.Add(Label("ПРОЦЕНТЫ", 22, PaperInk, true));
+            var rates = Label(
+                "• Риск контрабанды на ленте сейчас: " + Mathf.RoundToInt(_game.EffectiveContrabandRisk * 100f) + "%.\n" +
+                "• Кража ценного товара: " + Mathf.RoundToInt(_game.ValuableTheftChance * 100f) +
+                "%, обычного: " + Mathf.RoundToInt(_game.RegularTheftChance * 100f) + "%. Каждая кража повышает риск.\n" +
+                "• Тяжёлый груз: 5% шанс травмы за каждую секунду переноски.\n" +
+                "• Штраф за ошибку зависит от сложности; текущий множитель штрафов: " +
+                Mathf.RoundToInt(_game.FineMultiplier * 100f) + "%.\n" +
+                "• Допущено ошибок: " + _game.Errors + " из " + _game.MaxErrors + ".\n" +
+                "• Цель смены: " + _game.TargetDeliveries + " доставок.",
+                14, PaperInk);
+            rates.style.whiteSpace = WhiteSpace.Normal;
+            rates.style.marginTop = 7;
+            content.Add(rates);
+
+            content.Add(Label("УСЛУГИ И МАГАЗИН", 22, PaperInk, true));
+            var services = Label(
+                "• Коля: " + GossnabText.Money(_game.ColleaguePrice) + " за помощь. " +
+                (_game.KolyFired ? "Сейчас уволен." : _game.KolyAcceptsAnyGoods
+                    ? "Берёт любой заказ."
+                    : "Только тяжёлые и крупногабаритные.") + "\n" +
+                "• Погрузчик: " + _game.ForkliftPrice + " ₽. Берёт любые посылки без затрат стамины.\n" +
+                "• Улучшение погрузчика: 3500 ₽, скорость выше бега.\n" +
+                "• Апгрейд Коли: 400 ₽, любые заказы и половина цены.\n" +
+                "• Журнал куплен. Он открывается на TAB.",
+                14, PaperInk);
+            services.style.whiteSpace = WhiteSpace.Normal;
+            services.style.marginTop = 7;
+            content.Add(services);
+
+            content.Add(Label("ТАЙМЕРЫ", 22, PaperInk, true));
+            var timers = Label(
+                "• Каждую треть смены время на заказы уменьшается на 10%.\n" +
+                "• На хардкоре после 90-й доставки таймеры уменьшаются ещё на 15%.\n" +
+                "• ПВЗ: отдельный таймер 1:30; на 90-й доставке он тоже сокращается.\n" +
+                "• Текущая сложность: " + _game.CurrentDifficulty + ".",
+                14, PaperInk);
+            timers.style.whiteSpace = WhiteSpace.Normal;
+            timers.style.marginTop = 7;
+            content.Add(timers);
+
+            if (_game.PvzActive)
+            {
+                content.Add(Label("ПВЗ", 22, PaperInk, true));
+                var pvz = Label(
+                    "• Клиенты приходят за заказами, таймер 1:30.\n" +
+                    "• Камера ПВЗ: +20% времени ожидания. Примерочные: +10 секунд между клиентами.\n" +
+                    "• Контрабанда в ПВЗ может привести к увольнению.",
+                    14, PaperInk);
+                pvz.style.whiteSpace = WhiteSpace.Normal;
+                pvz.style.marginTop = 7;
+                content.Add(pvz);
+            }
         }
 
         private void AddInfoCell(VisualElement parent, string label, string value, Color color)

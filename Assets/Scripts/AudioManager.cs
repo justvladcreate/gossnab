@@ -12,11 +12,29 @@ namespace Gossnab
         private AudioSource _sfxSource;
         private AudioSource _sleepSource;
         private int _lastGameplayTrack = -1;
+        private int _activePhase = -1;
+        private int _playlistOverride = -1;
         private AudioClip _currentMusic;
         private bool _gameplayMusicMode;
+        private bool _paused;
 
         public float MusicVolume { get; private set; }
         public float SfxVolume { get; private set; }
+        public int PlaylistOverride { get { return _playlistOverride; } }
+        public string CurrentTrackName { get { return _currentMusic != null ? _currentMusic.name : "—"; } }
+        public float CurrentTrackTime { get { return _musicSource != null && _musicSource.clip != null ? _musicSource.time : 0f; } }
+        public float CurrentTrackLength { get { return _musicSource != null && _musicSource.clip != null ? _musicSource.clip.length : 0f; } }
+        public bool GameplayMusicMode { get { return _gameplayMusicMode; } }
+        public int CurrentPhase { get { return EffectivePhase(); } }
+        public string MusicModeName
+        {
+            get
+            {
+                if (!_gameplayMusicMode) return "МЕНЮ";
+                int phase = EffectivePhase();
+                return phase == 0 ? "СТАРТ" : phase == 1 ? "GENERAL" : "END";
+            }
+        }
 
         public void Initialize()
         {
@@ -48,42 +66,107 @@ namespace Gossnab
         private void Update()
         {
             if (!_gameplayMusicMode || _musicSource == null || _library == null) return;
+            int desired = EffectivePhase();
+            if (desired != _activePhase)
+            {
+                _activePhase = desired;
+                PlayNextGameplayTrack();
+                return;
+            }
             if (!_musicSource.isPlaying)
             {
                 PlayNextGameplayTrack();
             }
         }
 
+        private int EffectivePhase()
+        {
+            if (_playlistOverride >= 0) return _playlistOverride;
+            var game = GameManager.Instance;
+            if (game == null) return 1;
+            float progress = game.TargetDeliveries <= 0
+                ? 0f
+                : Mathf.Clamp01((float)game.Delivered / game.TargetDeliveries);
+            if (progress < 1f / 3f) return 0;
+            if (progress < 2f / 3f) return 1;
+            return 2;
+        }
+
+        private AudioClip[] PoolForPhase(int phase)
+        {
+            if (_library == null) return null;
+            if (phase == 0 && _library.startGameMusic != null && _library.startGameMusic.Length > 0)
+                return _library.startGameMusic;
+            if (phase == 2 && _library.endGameMusic != null && _library.endGameMusic.Length > 0)
+                return _library.endGameMusic;
+            return _library.gameplayMusic;
+        }
+
         public void PlayMenuMusic()
         {
             if (_library == null) return;
             _gameplayMusicMode = false;
+            _activePhase = -1;
+            _paused = false;
+            ApplyVolumes();
             PlayMusic(_library.mainMenu, true);
         }
 
         public void PlayGameplayMusic()
         {
-            if (_library == null || _library.gameplayMusic == null || _library.gameplayMusic.Length == 0) return;
+            if (_library == null) return;
             _gameplayMusicMode = true;
+            _activePhase = EffectivePhase();
+            PlayNextGameplayTrack();
+        }
+
+        public void SetPlaylistOverride(int phase)
+        {
+            _playlistOverride = Mathf.Clamp(phase, -1, 2);
+            _activePhase = EffectivePhase();
+            if (_gameplayMusicMode) PlayNextGameplayTrack();
+        }
+
+        public void NextTrackManual()
+        {
+            if (!_gameplayMusicMode) return;
             PlayNextGameplayTrack();
         }
 
         private void PlayNextGameplayTrack()
         {
-            if (_library == null || _library.gameplayMusic == null || _library.gameplayMusic.Length == 0) return;
-            int index = Random.Range(0, _library.gameplayMusic.Length);
-            if (_library.gameplayMusic.Length > 1 && index == _lastGameplayTrack)
+            if (_library == null) return;
+            int phase = EffectivePhase();
+            AudioClip[] pool = PoolForPhase(phase);
+            AudioClip clip = PickClip(pool);
+            if (clip == null && pool != _library.gameplayMusic)
             {
-                index = (index + 1) % _library.gameplayMusic.Length;
+                clip = PickClip(_library.gameplayMusic);
             }
-            _lastGameplayTrack = index;
-            PlayMusic(_library.gameplayMusic[index], false);
+            if (clip == null && _library.mainMenu != null)
+            {
+                clip = _library.mainMenu;
+            }
+            if (clip != null) PlayMusic(clip, false);
+        }
+
+        private AudioClip PickClip(AudioClip[] pool)
+        {
+            if (pool == null || pool.Length == 0) return null;
+            int start = Random.Range(0, pool.Length);
+            for (int i = 0; i < pool.Length; i++)
+            {
+                var clip = pool[(start + i) % pool.Length];
+                if (clip != null && clip != _currentMusic) return clip;
+            }
+            return null;
         }
 
         public void PlayWinMusic()
         {
             if (_library == null) return;
             _gameplayMusicMode = false;
+            _activePhase = -1;
             PlayMusic(_library.win, false);
         }
 
@@ -91,7 +174,14 @@ namespace Gossnab
         {
             if (_library == null) return;
             _gameplayMusicMode = false;
+            _activePhase = -1;
             PlayMusic(_library.lose, false);
+        }
+
+        public void SetPaused(bool paused)
+        {
+            _paused = paused;
+            ApplyVolumes();
         }
 
         private void PlayMusic(AudioClip clip, bool loop)
@@ -138,6 +228,23 @@ namespace Gossnab
             }
         }
 
+        public void PlayNewPackage(bool premium)
+        {
+            if (_library == null || _sfxSource == null) return;
+            AudioClip clip = premium ? _library.newPremiumPackage : _library.newPackage;
+            if (clip != null) _sfxSource.PlayOneShot(clip, SfxVolume * 0.9f);
+        }
+
+        public void StopSleepAmbience()
+        {
+            if (_sleepSource != null) _sleepSource.Stop();
+        }
+
+        public void ResumeSleepAmbience()
+        {
+            if (_sleepSource != null && !_sleepSource.isPlaying) _sleepSource.Play();
+        }
+
         public void PlayShopOpen()
         {
             if (_library != null && _library.shopOpen != null)
@@ -172,12 +279,13 @@ namespace Gossnab
             _sfxSource.PlayOneShot(clip, volume);
         }
 
-        public void StartSleepAmbience(Vector3 position)
+        public void StartSleepAmbience(Transform source)
         {
-            if (_library == null || _library.sleepSounds == null || _library.sleepSounds.Length == 0) return;
+            if (source == null || _library == null || _library.sleepSounds == null ||
+                _library.sleepSounds.Length == 0) return;
             var sleepGo = new GameObject("SLEEPING_COLLEAGUE_AUDIO");
-            sleepGo.transform.SetParent(transform, false);
-            sleepGo.transform.position = position;
+            sleepGo.transform.SetParent(source, false);
+            sleepGo.transform.localPosition = new Vector3(0f, 1.45f, 0f);
             _sleepSource = sleepGo.AddComponent<AudioSource>();
             _sleepSource.clip = _library.sleepSounds[Random.Range(0, _library.sleepSounds.Length)];
             if (_sleepSource.clip == null) return;
@@ -185,9 +293,9 @@ namespace Gossnab
             _sleepSource.playOnAwake = false;
             _sleepSource.spatialBlend = 1f;
             _sleepSource.rolloffMode = AudioRolloffMode.Logarithmic;
-            _sleepSource.minDistance = 1.5f;
-            _sleepSource.maxDistance = 9f;
-            _sleepSource.volume = 0.3f * SfxVolume;
+            _sleepSource.minDistance = 1.2f;
+            _sleepSource.maxDistance = 13f;
+            _sleepSource.volume = 0.55f * SfxVolume;
             _sleepSource.Play();
         }
 
@@ -216,9 +324,9 @@ namespace Gossnab
 
         private void ApplyVolumes()
         {
-            if (_musicSource != null) _musicSource.volume = MusicVolume * 0.75f;
+            if (_musicSource != null) _musicSource.volume = MusicVolume * 0.75f * (_paused ? 0.35f : 1f);
             if (_sfxSource != null) _sfxSource.volume = SfxVolume;
-            if (_sleepSource != null) _sleepSource.volume = SfxVolume * 0.3f;
+            if (_sleepSource != null) _sleepSource.volume = SfxVolume * 0.55f;
         }
     }
 }

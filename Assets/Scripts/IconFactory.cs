@@ -43,6 +43,7 @@ namespace Gossnab
                 case CargoTrait.Radioactive: return "trait_radioactive";
                 case CargoTrait.Contraband: return "trait_contraband";
                 case CargoTrait.Premium: return "trait_premium";
+                case CargoTrait.Valuable: return "trait_valuable";
                 default: return "trait_normal";
             }
         }
@@ -63,8 +64,19 @@ namespace Gossnab
             switch (id)
             {
                 case "rohlja": return "shop_rohlja";
+                case "forklift": return "shop_forklift";
+                case "forklift_upgrade": return "shop_forklift_upgrade";
+                case "scanner": return "shop_scanner";
+                case "autoscanner": return "shop_autoscanner";
+                case "treatment": return "shop_treatment";
+                case "koly_upgrade": return "shop_koly_upgrade";
+                case "journal": return "shop_journal";
+                case "pvz_camera": return "shop_pvz_camera";
+                case "pvz_fitting": return "shop_pvz_fitting";
+                case "energy": return "shop_energy";
                 case "hazmat": return "shop_hazmat";
                 case "cart": return "shop_cart";
+                case "sneakers": return "shop_sneakers";
                 case "pills": return "shop_pills";
                 case "ladder": return "shop_ladder";
                 case "vest": return "shop_vest";
@@ -111,13 +123,26 @@ namespace Gossnab
                 case "trait_radioactive": DrawRadioactive(p); break;
                 case "trait_contraband": DrawContraband(p); break;
                 case "trait_premium": DrawStar(p, 48, 48, 36, Gold); break;
+                case "trait_valuable": DrawDiamond(p); break;
                 case "extra_top": DrawTop(p); break;
                 case "extra_cold": DrawSnowflake(p); break;
                 case "extra_valuable": DrawDiamond(p); break;
                 case "extra_fragile": DrawFragile(p); break;
                 case "shop_rohlja": DrawPalletTruck(p); break;
+                case "shop_forklift": DrawForklift(p); break;
+                case "shop_forklift_upgrade": DrawForkliftUpgrade(p); break;
+                case "shop_scanner": DrawScanner(p); break;
+                case "shop_autoscanner": DrawAutoScanner(p); break;
+                case "shop_treatment": DrawTreatment(p); break;
+                case "shop_koly_upgrade": DrawKolyUpgrade(p); break;
+                case "shop_journal": DrawJournal(p); break;
+                case "shop_pvz_camera": DrawSecurityCamera(p); break;
+                case "shop_pvz_fitting": DrawFitting(p); break;
+                case "shop_energy": DrawEnergy(p); break;
+                case "security_camera": DrawSecurityCamera(p); break;
                 case "shop_hazmat": DrawHazmat(p); break;
                 case "shop_cart": DrawCart(p); break;
+                case "shop_sneakers": DrawSneaker(p); break;
                 case "shop_pills": DrawPills(p); break;
                 case "shop_ladder": DrawLadder(p); break;
                 case "shop_vest": DrawVest(p); break;
@@ -301,9 +326,22 @@ namespace Gossnab
             p.Line(31, 26, 65, 26, 4, Green);
         }
 
-        private static void DrawCart(Painter p)
+        private static void DrawSneaker(Painter p)
         {
-            p.Line(21, 72, 31, 72, 6, Ink);
+            p.FillRect(14, 28, 68, 18, Ink);
+            p.FillRect(17, 30, 62, 8, White);
+            p.FillRect(18, 43, 33, 20, Ink);
+            p.FillRect(21, 46, 27, 14, Blue);
+            p.FillRect(47, 50, 25, 11, Ink);
+            p.FillRect(49, 52, 21, 7, Cyan);
+            p.Line(24, 68, 43, 46, 7, Ink);
+            p.Line(27, 66, 45, 47, 3, White);
+            p.Line(47, 47, 66, 47, 5, Ink);
+            p.Line(18, 73, 82, 73, 5, Ink);
+        }
+
+        private static void DrawCart(Painter p)
+        {            p.Line(21, 72, 31, 72, 6, Ink);
             p.Line(31, 72, 38, 32, 6, Ink);
             p.Line(70, 28, 70, 58, 7, Ink);
             p.Line(33, 34, 78, 34, 6, Ink);
@@ -316,9 +354,117 @@ namespace Gossnab
             p.Line(48, 45, 48, 54, 3, White);
         }
 
-        private static void DrawPills(Painter p)
+        private static void DrawJournal(Painter p)
         {
-            p.Line(22, 22, 74, 74, 34, Ink);
+            p.FillRect(20, 16, 56, 68, Ink);
+            p.FillRect(24, 20, 48, 60, new Color32(235, 228, 204, 255));
+            p.FillRect(30, 28, 34, 5, new Color32(70, 82, 95, 255));
+            p.FillRect(30, 40, 28, 4, new Color32(110, 120, 130, 255));
+            p.FillRect(30, 49, 32, 4, new Color32(110, 120, 130, 255));
+            p.FillRect(30, 58, 22, 4, new Color32(110, 120, 130, 255));
+            p.FillRect(14, 20, 8, 60, new Color32(170, 60, 65, 255));
+        }
+
+        private static void DrawKolyUpgrade(Painter p)
+        {
+            DrawSleeper(p);
+            p.FillRect(56, 10, 26, 20, Green);
+            p.FillRect(65, 5, 8, 12, Green);
+            p.Circle(69, 20, 5, White);
+        }
+
+        private static void DrawFitting(Painter p)
+        {
+            p.FillRect(18, 20, 60, 62, Ink);
+            p.FillRect(23, 25, 22, 52, Purple);
+            p.FillRect(50, 25, 22, 52, Purple);
+            p.FillRect(46, 20, 4, 62, new Color32(55, 35, 70, 255));
+            p.Line(28, 30, 40, 30, 3, White);
+            p.Line(55, 30, 67, 30, 3, White);
+            p.FillRect(18, 82, 60, 5, Cyan);
+        }
+
+        private static void DrawForkliftUpgrade(Painter p)        {
+            DrawForklift(p);
+            p.Line(62, 14, 76, 28, 6, Green);
+            p.Line(76, 28, 64, 28, 5, Green);
+            p.Line(64, 28, 64, 16, 5, Green);
+        }
+
+        private static void DrawScanner(Painter p)
+        {
+            p.CircleOutline(48, 58, 24, 7, Ink);
+            p.CircleOutline(48, 58, 22, 4, Cyan);
+            p.Circle(48, 58, 8, Ink);
+            p.Circle(48, 58, 5, White);
+            p.Line(48, 30, 48, 18, 4, Cyan);
+            p.Line(48, 18, 34, 18, 4, Cyan);
+            p.Line(48, 18, 62, 18, 4, Cyan);
+            p.FillRect(34, 82, 28, 5, Cyan);
+        }
+
+        private static void DrawAutoScanner(Painter p)
+        {
+            DrawScanner(p);
+            p.FillRect(60, 14, 14, 20, Gold);
+            p.Triangle(60, 34, 80, 34, 70, 48, Gold);
+            p.FillRect(66, 12, 3, 10, White);
+        }
+
+        private static void DrawTreatment(Painter p)
+        {
+            p.FillRect(18, 36, 60, 28, Ink);
+            p.FillRect(22, 40, 52, 20, Green);
+            p.FillRect(42, 22, 12, 56, White);
+            p.FillRect(26, 44, 44, 12, White);
+            p.Line(16, 24, 80, 80, 4, new Color32(80, 230, 140, 180));
+        }
+
+        private static void DrawForklift(Painter p)
+        {
+            p.FillRect(16, 30, 40, 24, Ink);
+            p.FillRect(20, 34, 32, 16, Orange);
+            p.FillRect(66, 16, 7, 50, Ink);
+            p.FillRect(68, 20, 3, 42, Gray);
+            p.FillRect(52, 62, 24, 8, Ink);
+            p.FillRect(55, 64, 19, 4, Gray);
+            p.FillRect(20, 68, 18, 7, Ink);
+            p.Circle(26, 76, 9, Ink);
+            p.Circle(26, 76, 5, Gray);
+            p.Circle(66, 76, 9, Ink);
+            p.Circle(66, 76, 5, Gray);
+            p.FillRect(28, 20, 16, 12, new Color32(255, 196, 75, 255));
+        }
+
+        private static void DrawEnergy(Painter p)
+        {
+            p.FillRect(28, 18, 40, 62, Ink);
+            p.FillRect(33, 23, 30, 52, Orange);
+            p.FillRect(39, 11, 18, 9, Ink);
+            p.FillRect(42, 13, 12, 4, Gray);
+            p.FillRect(44, 30, 8, 18, White);
+            p.Triangle(44, 48, 60, 34, 50, 52, White);
+            p.FillRect(50, 50, 7, 12, White);
+            p.FillRect(44, 72, 8, 3, new Color32(90, 40, 10, 255));
+        }
+
+        private static void DrawSecurityCamera(Painter p)
+        {
+            p.FillRect(18, 14, 24, 8, Ink);
+            p.FillRect(27, 21, 7, 15, Ink);
+            p.FillRect(30, 32, 36, 26, Ink);
+            p.FillRect(34, 36, 28, 18, new Color32(90, 108, 122, 255));
+            p.Circle(62, 45, 8, Ink);
+            p.Circle(63, 45, 5, Cyan);
+            p.Circle(63, 45, 2, White);
+            p.FillRect(36, 61, 22, 5, Ink);
+            p.Circle(24, 19, 4, Red);
+            p.Line(38, 67, 34, 82, 4, Ink);
+            p.Line(22, 82, 38, 82, 4, Ink);
+        }
+
+        private static void DrawPills(Painter p)
+        {            p.Line(22, 22, 74, 74, 34, Ink);
             p.Line(22, 22, 74, 74, 27, White);
             p.Line(22, 22, 48, 48, 27, Red);
             p.Circle(48, 48, 6, new Color32(225, 228, 235, 255));
@@ -373,8 +519,7 @@ namespace Gossnab
         }
 
         private static void DrawPhone(Painter p)
-        {
-            p.FillRect(28, 12, 40, 72, Ink);
+        {            p.FillRect(28, 12, 40, 72, Ink);
             p.FillRect(32, 17, 32, 62, Teal);
             p.FillRect(36, 24, 24, 44, new Color32(18, 48, 55, 255));
             p.Circle(48, 77, 4, new Color32(20, 30, 35, 255));

@@ -1,6 +1,7 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Gossnab
 {
@@ -15,6 +16,10 @@ namespace Gossnab
         public Vector3 PlayerStart;
         public Transform PlayerStartRotation;
         public ShopWaypoint ShopMarker;
+        public GameObject SecurityCameras;
+        public Vector3 PvzPoint;
+        public GameObject PvzRoot;
+        public GameObject PvzCustomer;
         public Bounds WarehouseBounds;
     }
 
@@ -22,6 +27,7 @@ namespace Gossnab
     {
         private static Font _font;
         private static Material _baseMaterial;
+        private static Material _textMaterial;
         private static readonly Dictionary<string, Material> MaterialCache = new Dictionary<string, Material>();
 
         public static Font UiFont
@@ -42,7 +48,7 @@ namespace Gossnab
             var world = new WarehouseWorld();
             var root = new GameObject("WAREHOUSE").transform;
             world.Root = root;
-            world.WarehouseBounds = new Bounds(new Vector3(0f, 3f, 0f), new Vector3(34f, 8f, 56f));
+            world.WarehouseBounds = new Bounds(new Vector3(0f, 3f, 0f), new Vector3(40f, 8f, 64f));
 
             SetupLighting();
             BuildFloor(root);
@@ -51,12 +57,14 @@ namespace Gossnab
             BuildConveyor(root, world);
             BuildRacks(root, world);
             BuildShop(root, world);
+            BuildPvz(root, world);
             BuildLoadingDock(root);
             BuildProps(root);
             BuildDetails(root);
             BuildLights(root);
+            BuildSecurityCameras(root, world);
 
-            world.PlayerStart = new Vector3(0f, 0.25f, -23.5f);
+            world.PlayerStart = new Vector3(0f, 0.25f, -27.5f);
             var startRot = new GameObject("PLAYER_START").transform;
             startRot.SetParent(root);
             startRot.position = world.PlayerStart;
@@ -69,31 +77,37 @@ namespace Gossnab
         private static void SetupLighting()
         {
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.62f, 0.66f, 0.72f);
-            RenderSettings.ambientIntensity = 1.2f;
-            RenderSettings.fog = true;
+            RenderSettings.ambientLight = new Color(0.19f, 0.22f, 0.27f);
+            RenderSettings.ambientIntensity = 1f;
+            RenderSettings.fog = false;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 34f;
-            RenderSettings.fogEndDistance = 85f;
-            RenderSettings.fogColor = new Color(0.4f, 0.45f, 0.52f);
-            QualitySettings.shadows = ShadowQuality.All;
+            RenderSettings.fogStartDistance = 45f;
+            RenderSettings.fogEndDistance = 115f;
+            RenderSettings.fogColor = new Color(0.08f, 0.1f, 0.13f);
+            QualitySettings.shadows = UnityEngine.ShadowQuality.All;
             QualitySettings.shadowDistance = 55f;
 
-            var sunGo = new GameObject("SUN");
-            var sun = sunGo.AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.89f, 0.72f);
-            sun.intensity = 1.75f;
-            sun.shadows = LightShadows.Soft;
-            sunGo.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
-
+            // Interior lighting comes from ceiling lamps; no directional sun, so corners stay dark.
             var fillGo = new GameObject("WAREHOUSE_FILL");
             var fill = fillGo.AddComponent<Light>();
             fill.type = LightType.Directional;
-            fill.color = new Color(0.58f, 0.7f, 0.88f);
-            fill.intensity = 0.42f;
+            fill.color = new Color(0.55f, 0.68f, 0.88f);
+            fill.intensity = 0.12f;
             fill.shadows = LightShadows.None;
             fillGo.transform.rotation = Quaternion.Euler(70f, 145f, 0f);
+
+            var volumeGo = new GameObject("POST_VOLUME");
+            var volume = volumeGo.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 100f;
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            var bloom = profile.Add<Bloom>();
+            bloom.intensity.Override(0.18f);
+            bloom.threshold.Override(1.02f);
+            bloom.scatter.Override(0.45f);
+            bloom.tint.Override(new Color(1f, 0.9f, 0.78f));
+            bloom.highQualityFiltering.Override(true);
+            volume.profile = profile;
         }
 
         private static void BuildFloor(Transform parent)
@@ -105,7 +119,7 @@ namespace Gossnab
             concrete.mainTexture = floorTex;
             concrete.mainTextureScale = new Vector2(10f, 18f);
 
-            var floor = MakeBox(parent, "FLOOR", new Vector3(0f, -0.1f, 0f), new Vector3(34f, 0.2f, 56f), concrete);
+            var floor = MakeBox(parent, "FLOOR", new Vector3(0f, -0.1f, 0f), new Vector3(40f, 0.2f, 64f), concrete);
             floor.isStatic = true;
 
             var lineMat = GetMaterial("floor_yellow", new Color(0.95f, 0.69f, 0.08f), 0.2f);
@@ -114,11 +128,11 @@ namespace Gossnab
             for (int side = -1; side <= 1; side += 2)
             {
                 MakeBox(parent, "SAFE_LINE_" + side, new Vector3(side * 2.15f, 0.012f, 3.5f),
-                    new Vector3(0.09f, 0.024f, 37f), lineMat, false);
+                    new Vector3(0.09f, 0.024f, 44f), lineMat, false);
             }
 
-            MakeBox(parent, "WALK_STRIPE_W", new Vector3(-6.2f, 0.012f, 2f), new Vector3(0.07f, 0.024f, 44f), lineDark, false);
-            MakeBox(parent, "WALK_STRIPE_E", new Vector3(6.2f, 0.012f, 2f), new Vector3(0.07f, 0.024f, 44f), lineDark, false);
+            MakeBox(parent, "WALK_STRIPE_W", new Vector3(-6.2f, 0.012f, 2f), new Vector3(0.07f, 0.024f, 50f), lineDark, false);
+            MakeBox(parent, "WALK_STRIPE_E", new Vector3(6.2f, 0.012f, 2f), new Vector3(0.07f, 0.024f, 50f), lineDark, false);
 
             for (int i = 0; i < 7; i++)
             {
@@ -131,54 +145,54 @@ namespace Gossnab
         {
             var wallMat = GetMaterial("wall", new Color(0.53f, 0.56f, 0.6f), 0.08f);
             var wallLower = GetMaterial("wall_lower", new Color(0.3f, 0.34f, 0.39f), 0.12f);
-            var blue = GetMaterial("ozon_blue", new Color(0.0f, 0.36f, 1f), 0.35f);
-            var pink = GetMaterial("ozon_pink", new Color(0.95f, 0.08f, 0.35f), 0.3f);
+            var blue = GetMaterial("ozan_blue", new Color(0.0f, 0.36f, 1f), 0.35f);
+            var pink = GetMaterial("ozan_pink", new Color(0.95f, 0.08f, 0.35f), 0.3f);
             var steel = GetMaterial("steel", new Color(0.42f, 0.46f, 0.5f), 0.5f, 0.45f);
 
-            MakeBox(parent, "WALL_W", new Vector3(-17f, 3.8f, 0f), new Vector3(0.5f, 7.6f, 56f), wallMat);
-            MakeBox(parent, "WALL_E", new Vector3(17f, 3.8f, 0f), new Vector3(0.5f, 7.6f, 56f), wallMat);
-            MakeBox(parent, "WALL_S", new Vector3(0f, 3.8f, -28f), new Vector3(34f, 7.6f, 0.5f), wallMat);
+            MakeBox(parent, "WALL_W", new Vector3(-20f, 3.8f, 0f), new Vector3(0.5f, 7.6f, 64f), wallMat);
+            MakeBox(parent, "WALL_E", new Vector3(20f, 3.8f, 0f), new Vector3(0.5f, 7.6f, 64f), wallMat);
+            MakeBox(parent, "WALL_S", new Vector3(0f, 3.8f, -32f), new Vector3(40f, 7.6f, 0.5f), wallMat);
 
-            MakeBox(parent, "WALL_W_LOW", new Vector3(-16.72f, 0.75f, 0f), new Vector3(0.08f, 1.5f, 55.5f), wallLower, false);
-            MakeBox(parent, "WALL_E_LOW", new Vector3(16.72f, 0.75f, 0f), new Vector3(0.08f, 1.5f, 55.5f), wallLower, false);
-            MakeBox(parent, "BLUE_STRIPE_W", new Vector3(-16.7f, 1.62f, 0f), new Vector3(0.07f, 0.16f, 55.5f), blue, false);
-            MakeBox(parent, "BLUE_STRIPE_E", new Vector3(16.7f, 1.62f, 0f), new Vector3(0.07f, 0.16f, 55.5f), blue, false);
-            MakeBox(parent, "PINK_STRIPE_W", new Vector3(-16.7f, 1.82f, 0f), new Vector3(0.07f, 0.07f, 55.5f), pink, false);
-            MakeBox(parent, "PINK_STRIPE_E", new Vector3(16.7f, 1.82f, 0f), new Vector3(0.07f, 0.07f, 55.5f), pink, false);
+            MakeBox(parent, "WALL_W_LOW", new Vector3(-19.72f, 0.75f, 0f), new Vector3(0.08f, 1.5f, 63.5f), wallLower, false);
+            MakeBox(parent, "WALL_E_LOW", new Vector3(19.72f, 0.75f, 0f), new Vector3(0.08f, 1.5f, 63.5f), wallLower, false);
+            MakeBox(parent, "BLUE_STRIPE_W", new Vector3(-19.7f, 1.62f, 0f), new Vector3(0.07f, 0.16f, 63.5f), blue, false);
+            MakeBox(parent, "BLUE_STRIPE_E", new Vector3(19.7f, 1.62f, 0f), new Vector3(0.07f, 0.16f, 63.5f), blue, false);
+            MakeBox(parent, "PINK_STRIPE_W", new Vector3(-19.7f, 1.82f, 0f), new Vector3(0.07f, 0.07f, 63.5f), pink, false);
+            MakeBox(parent, "PINK_STRIPE_E", new Vector3(19.7f, 1.82f, 0f), new Vector3(0.07f, 0.07f, 63.5f), pink, false);
 
             // North wall around the conveyor opening.
-            MakeBox(parent, "WALL_N_LEFT", new Vector3(-10f, 3.8f, 28f), new Vector3(14f, 7.6f, 0.5f), wallMat);
-            MakeBox(parent, "WALL_N_RIGHT", new Vector3(10f, 3.8f, 28f), new Vector3(14f, 7.6f, 0.5f), wallMat);
-            MakeBox(parent, "WALL_N_TOP", new Vector3(0f, 6.2f, 28f), new Vector3(6f, 2.8f, 0.5f), wallMat);
-            MakeBox(parent, "PORTAL_FRAME_L", new Vector3(-3.15f, 2.6f, 27.75f), new Vector3(0.6f, 5.2f, 0.8f), steel);
-            MakeBox(parent, "PORTAL_FRAME_R", new Vector3(3.15f, 2.6f, 27.75f), new Vector3(0.6f, 5.2f, 0.8f), steel);
-            MakeBox(parent, "PORTAL_FRAME_T", new Vector3(0f, 5.0f, 27.75f), new Vector3(6.9f, 0.6f, 0.8f), steel);
-            MakeBox(parent, "PORTAL_STRIPE", new Vector3(0f, 5.34f, 27.3f), new Vector3(6.1f, 0.12f, 0.08f), blue, false);
+            MakeBox(parent, "WALL_N_LEFT", new Vector3(-11.5f, 3.8f, 32f), new Vector3(17f, 7.6f, 0.5f), wallMat);
+            MakeBox(parent, "WALL_N_RIGHT", new Vector3(11.5f, 3.8f, 32f), new Vector3(17f, 7.6f, 0.5f), wallMat);
+            MakeBox(parent, "WALL_N_TOP", new Vector3(0f, 6.2f, 32f), new Vector3(6f, 2.8f, 0.5f), wallMat);
+            MakeBox(parent, "PORTAL_FRAME_L", new Vector3(-3.15f, 2.6f, 31.75f), new Vector3(0.6f, 5.2f, 0.8f), steel);
+            MakeBox(parent, "PORTAL_FRAME_R", new Vector3(3.15f, 2.6f, 31.75f), new Vector3(0.6f, 5.2f, 0.8f), steel);
+            MakeBox(parent, "PORTAL_FRAME_T", new Vector3(0f, 5.0f, 31.75f), new Vector3(6.9f, 0.6f, 0.8f), steel);
+            MakeBox(parent, "PORTAL_STRIPE", new Vector3(0f, 5.34f, 31.3f), new Vector3(6.1f, 0.12f, 0.08f), blue, false);
 
             // Bright exit the conveyor disappears into.
             var glow = GetMaterial("portal_glow", new Color(0.92f, 0.95f, 1f), 0f, 0f, true);
             glow.SetColor("_EmissionColor", new Color(0.75f, 0.9f, 1f) * 2.4f);
-            var outside = MakeBox(parent, "OUTSIDE_LIGHT", new Vector3(0f, 2.6f, 31f), new Vector3(11f, 5.2f, 0.15f), glow, false);
+            var outside = MakeBox(parent, "OUTSIDE_LIGHT", new Vector3(0f, 2.6f, 35f), new Vector3(11f, 5.2f, 0.15f), glow, false);
             outside.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
 
             var street = GetMaterial("street", new Color(0.75f, 0.82f, 0.82f), 0.05f);
-            MakeBox(parent, "STREET", new Vector3(0f, 0.02f, 33.5f), new Vector3(15f, 0.1f, 10f), street, false);
+            MakeBox(parent, "STREET", new Vector3(0f, 0.02f, 37.5f), new Vector3(15f, 0.1f, 10f), street, false);
 
             // Prevent the player from walking out through the loading portal.
             var invisible = GetMaterial("invisible", new Color(0f, 0f, 0f, 0f), 0f);
-            var barrier = MakeBox(parent, "PORTAL_BARRIER", new Vector3(0f, 2.6f, 27.2f), new Vector3(5.9f, 5.2f, 0.15f), invisible, true);
+            var barrier = MakeBox(parent, "PORTAL_BARRIER", new Vector3(0f, 2.6f, 31.2f), new Vector3(5.9f, 5.2f, 0.15f), invisible, true);
             barrier.GetComponent<MeshRenderer>().enabled = false;
 
-            BuildTextPlate(parent, "ВЫХОД НА ПОГРУЗКУ", new Vector3(0f, 5.7f, 27.35f), Quaternion.identity,
+            BuildTextPlate(parent, "ВЫХОД НА ПОГРУЗКУ", new Vector3(0f, 5.7f, 31.35f), Quaternion.identity,
                 1.45f, new Color(0.78f, 0.9f, 1f));
 
             // South entrance.
             var door = GetMaterial("door", new Color(0.2f, 0.26f, 0.31f), 0.3f);
-            MakeBox(parent, "DOOR_S", new Vector3(0f, 2f, -27.7f), new Vector3(4f, 4f, 0.2f), door);
-            MakeBox(parent, "DOOR_FRAME_L", new Vector3(-2.15f, 2f, -27.65f), new Vector3(0.3f, 4.2f, 0.25f), steel);
-            MakeBox(parent, "DOOR_FRAME_R", new Vector3(2.15f, 2f, -27.65f), new Vector3(0.3f, 4.2f, 0.25f), steel);
-            MakeBox(parent, "DOOR_GREEN", new Vector3(0f, 2.5f, -27.55f), new Vector3(0.22f, 0.22f, 0.08f), GetMaterial("green_light", new Color(0.2f, 0.9f, 0.5f), 0.2f, 0f, true), false);
-            BuildTextPlate(parent, "ВХОД / СМЕНА", new Vector3(0f, 4.35f, -27.55f), Quaternion.Euler(0f, 180f, 0f),
+            MakeBox(parent, "DOOR_S", new Vector3(0f, 2f, -31.7f), new Vector3(4f, 4f, 0.2f), door);
+            MakeBox(parent, "DOOR_FRAME_L", new Vector3(-2.15f, 2f, -31.65f), new Vector3(0.3f, 4.2f, 0.25f), steel);
+            MakeBox(parent, "DOOR_FRAME_R", new Vector3(2.15f, 2f, -31.65f), new Vector3(0.3f, 4.2f, 0.25f), steel);
+            MakeBox(parent, "DOOR_GREEN", new Vector3(0f, 2.5f, -31.55f), new Vector3(0.22f, 0.22f, 0.08f), GetMaterial("green_light", new Color(0.2f, 0.9f, 0.5f), 0.2f, 0f, true), false);
+            BuildTextPlate(parent, "ВХОД / СМЕНА", new Vector3(0f, 4.35f, -31.55f), Quaternion.Euler(0f, 180f, 0f),
                 0.95f, new Color(0.6f, 0.8f, 0.95f));
 
             // High windows on the east wall.
@@ -186,7 +200,7 @@ namespace Gossnab
             windowMat.SetColor("_EmissionColor", new Color(0.55f, 0.72f, 0.9f) * 1.1f);
             for (int i = 0; i < 5; i++)
             {
-                MakeBox(parent, "WINDOW_E_" + i, new Vector3(16.71f, 5.6f, -18f + i * 9f), new Vector3(0.06f, 1.25f, 5f), windowMat, false);
+                MakeBox(parent, "WINDOW_E_" + i, new Vector3(19.71f, 5.6f, -20f + i * 10f), new Vector3(0.06f, 1.25f, 5f), windowMat, false);
             }
         }
 
@@ -195,27 +209,27 @@ namespace Gossnab
             var steel = GetMaterial("structure_steel", new Color(0.38f, 0.42f, 0.46f), 0.45f, 0.4f);
             var ceiling = GetMaterial("ceiling", new Color(0.18f, 0.21f, 0.25f), 0.1f);
 
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 7; i++)
             {
-                float z = -24f + i * 10f;
+                float z = -28f + i * 10f;
                 MakeBox(parent, "CEILING_BEAM_W_" + i, new Vector3(-8.7f, 7.3f, z), new Vector3(0.32f, 0.35f, 0.5f), steel, false);
                 MakeBox(parent, "CEILING_BEAM_E_" + i, new Vector3(8.7f, 7.3f, z), new Vector3(0.32f, 0.35f, 0.5f), steel, false);
-                MakeBox(parent, "CEILING_BEAM_" + i, new Vector3(0f, 7.3f, z), new Vector3(34f, 0.32f, 0.35f), steel, false);
+                MakeBox(parent, "CEILING_BEAM_" + i, new Vector3(0f, 7.3f, z), new Vector3(40f, 0.32f, 0.35f), steel, false);
             }
 
-            MakeBox(parent, "CEILING", new Vector3(0f, 7.65f, 0f), new Vector3(34f, 0.25f, 56f), ceiling, false);
+            MakeBox(parent, "CEILING", new Vector3(0f, 7.65f, 0f), new Vector3(40f, 0.25f, 64f), ceiling, false);
 
             for (int i = 0; i < 4; i++)
             {
-                float z = -20f + i * 13f;
-                MakeBox(parent, "COLUMN_W_" + i, new Vector3(-15.8f, 3.7f, z), new Vector3(0.45f, 7.4f, 0.45f), steel);
-                MakeBox(parent, "COLUMN_E_" + i, new Vector3(15.8f, 3.7f, z), new Vector3(0.45f, 7.4f, 0.45f), steel);
+                float z = -24f + i * 16f;
+                MakeBox(parent, "COLUMN_W_" + i, new Vector3(-18.8f, 3.7f, z), new Vector3(0.45f, 7.4f, 0.45f), steel);
+                MakeBox(parent, "COLUMN_E_" + i, new Vector3(18.8f, 3.7f, z), new Vector3(0.45f, 7.4f, 0.45f), steel);
             }
 
             // Big warehouse sign.
             var signPlate = GetMaterial("sign_plate", new Color(0.025f, 0.035f, 0.05f), 0.25f);
-            MakeBox(parent, "SIGN_BACK", new Vector3(0f, 6.2f, -27.45f), new Vector3(9.5f, 1.55f, 0.18f), signPlate, false);
-            BuildTextPlate(parent, "OZON  •  СОРТИРОВОЧНЫЙ ЦЕНТР", new Vector3(0f, 6.2f, -27.3f), Quaternion.Euler(0f, 180f, 0f),
+            MakeBox(parent, "SIGN_BACK", new Vector3(0f, 6.2f, -31.45f), new Vector3(9.5f, 1.55f, 0.18f), signPlate, false);
+            BuildTextPlate(parent, "OZAN  •  СОРТИРОВОЧНЫЙ ЦЕНТР", new Vector3(0f, 6.2f, -31.3f), Quaternion.Euler(0f, 180f, 0f),
                 1.35f, new Color(0.25f, 0.65f, 1f));
         }
 
@@ -310,7 +324,7 @@ namespace Gossnab
             for (int side = 0; side < 2; side++)
             {
                 bool west = side == 0;
-                float rackX = west ? -12.0f : 12.0f;
+                float rackX = west ? -14.3f : 14.3f;
                 Quaternion rackRotation = west ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.Euler(0f, -90f, 0f);
                 Quaternion packageFacing = Quaternion.Euler(0f, 180f, 0f);
                 int sideNumber = west ? 1 : 2;
@@ -325,6 +339,26 @@ namespace Gossnab
                     BuildRack(parent, world, rackX, centersZ[s], rackCode, section, west, rackRotation, packageFacing);
                     BuildRackSign(parent, rackCode, section, rackX, centersZ[s], west);
                 }
+            }
+        }
+
+        public static void SetRackSeal(string rackCode, bool sealedNow)
+        {
+            var sign = GameObject.Find("RACK_END_SIGN_" + rackCode);
+            if (sign == null) return;
+            var existing = sign.transform.Find("RACK_SEAL");
+            if (sealedNow)
+            {
+                if (existing != null) return;
+                var sealMat = GetMaterial("rack_seal", new Color(0.95f, 0.08f, 0.1f), 0.2f, 0f, true);
+                sealMat.SetColor("_EmissionColor", new Color(0.8f, 0.04f, 0.04f) * 1.8f);
+                var seal = MakeBox(sign.transform, "RACK_SEAL", new Vector3(0f, -0.16f, 0f),
+                    new Vector3(0.1f, 0.22f, 2.05f), sealMat, false);
+                seal.transform.localRotation = Quaternion.identity;
+            }
+            else if (existing != null)
+            {
+                Object.Destroy(existing.gameObject);
             }
         }
 
@@ -492,28 +526,28 @@ namespace Gossnab
             var warm = GetMaterial("shop_warm", new Color(1f, 0.66f, 0.25f), 0.2f, 0f, true);
             warm.SetColor("_EmissionColor", new Color(1f, 0.45f, 0.12f) * 1.35f);
 
-            var platform = MakeBox(shop, "SHOP_PLATFORM", new Vector3(-12.2f, 0.08f, -20.5f), new Vector3(8.5f, 0.16f, 10.5f), dark);
-            MakeBox(shop, "SHOP_BACK", new Vector3(-15.6f, 2.2f, -20.5f), new Vector3(0.25f, 4.3f, 9.5f), dark);
-            MakeBox(shop, "SHOP_SIDE_N", new Vector3(-12.2f, 2.2f, -25.2f), new Vector3(6.7f, 4.3f, 0.25f), dark);
-            MakeBox(shop, "SHOP_SIDE_S", new Vector3(-12.2f, 2.2f, -15.8f), new Vector3(6.7f, 4.3f, 0.25f), dark);
-            MakeBox(shop, "SHOP_COUNTER", new Vector3(-12.1f, 0.95f, -20.5f), new Vector3(1.3f, 1.05f, 7.4f), counter);
-            MakeBox(shop, "SHOP_TOP", new Vector3(-12.1f, 1.52f, -20.5f), new Vector3(1.55f, 0.12f, 7.7f), blue);
-            MakeBox(shop, "SHOP_DISPLAY", new Vector3(-13.7f, 3.0f, -20.5f), new Vector3(0.5f, 1.5f, 7.8f), glass, false);
-            MakeBox(shop, "SHOP_SHELF", new Vector3(-13.5f, 2.4f, -20.5f), new Vector3(0.8f, 0.1f, 7.6f), dark);
-            MakeBox(shop, "SHOP_GLOW", new Vector3(-15.4f, 4.0f, -20.5f), new Vector3(0.05f, 0.1f, 7.5f), warm, false);
+            MakeBox(shop, "SHOP_MAT", new Vector3(-17.0f, 0.012f, -20.5f), new Vector3(2.4f, 0.024f, 8.4f), counter, false);
+            MakeBox(shop, "SHOP_BACK", new Vector3(-19.68f, 2.2f, -20.5f), new Vector3(0.12f, 4.3f, 10.5f), dark);
+            MakeBox(shop, "SHOP_COUNTER", new Vector3(-18.25f, 0.75f, -20.5f), new Vector3(1.2f, 1.5f, 7.4f), counter);
+            MakeBox(shop, "SHOP_FRONT", new Vector3(-17.64f, 0.82f, -20.5f), new Vector3(0.06f, 0.86f, 7.2f), blue, false);
+            MakeBox(shop, "SHOP_KICK", new Vector3(-17.64f, 0.2f, -20.5f), new Vector3(0.07f, 0.4f, 7.2f), dark, false);
+            MakeBox(shop, "SHOP_TOP", new Vector3(-18.25f, 1.52f, -20.5f), new Vector3(1.45f, 0.12f, 7.7f), blue);
+            MakeBox(shop, "SHOP_SHELF", new Vector3(-19.25f, 2.4f, -20.5f), new Vector3(0.7f, 0.1f, 7.6f), dark, false);
+            MakeBox(shop, "SHOP_DISPLAY", new Vector3(-19.45f, 3.05f, -20.5f), new Vector3(0.06f, 1.3f, 7.8f), glass, false);
+            MakeBox(shop, "SHOP_GLOW", new Vector3(-19.58f, 3.98f, -20.5f), new Vector3(0.05f, 0.1f, 7.5f), warm, false);
 
             var lightGo = new GameObject("SHOP_LIGHT");
             lightGo.transform.SetParent(shop);
-            lightGo.transform.position = new Vector3(-12.5f, 3.6f, -20.5f);
+            lightGo.transform.position = new Vector3(-18.55f, 3.45f, -20.5f);
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = new Color(1f, 0.68f, 0.35f);
-            light.intensity = 2.1f;
-            light.range = 9f;
+            light.intensity = 5.6f;
+            light.range = 12f;
 
-            BuildTextPlate(shop, "МАГАЗИН", new Vector3(-15.35f, 4.25f, -20.5f), Quaternion.Euler(0f, -90f, 0f), 1.05f,
-                new Color(0.32f, 0.8f, 1f), false);
-            BuildTextPlate(shop, "ВСЁ ДЛЯ СМЕНЫ", new Vector3(-15.35f, 3.8f, -20.5f), Quaternion.Euler(0f, -90f, 0f), 0.45f,
+            BuildTextPlate(shop, "МАГАЗИН", new Vector3(-19.56f, 4.25f, -20.5f), Quaternion.Euler(0f, -90f, 0f), 1.05f,
+                new Color(0.32f, 0.8f, 1f), true);
+            BuildTextPlate(shop, "ВСЁ ДЛЯ СМЕНЫ", new Vector3(-19.56f, 3.8f, -20.5f), Quaternion.Euler(0f, -90f, 0f), 0.45f,
                 new Color(1f, 0.78f, 0.4f), false);
 
             // Small shelf clutter.
@@ -521,29 +555,30 @@ namespace Gossnab
             var productB = GetMaterial("shop_product_b", new Color(0.2f, 0.7f, 0.65f), 0.18f);
             for (int i = 0; i < 6; i++)
             {
-                MakeBox(shop, "SHOP_PRODUCT", new Vector3(-13.4f, 2.58f, -23.5f + i * 1.2f),
+                MakeBox(shop, "SHOP_PRODUCT", new Vector3(-19.15f, 2.58f, -23.5f + i * 1.2f),
                     new Vector3(0.45f, 0.28f, 0.4f), i % 2 == 0 ? productA : productB, false);
             }
 
             // Desk bell and till.
-            MakeBox(shop, "TILL", new Vector3(-12.15f, 1.7f, -18.1f), new Vector3(0.55f, 0.3f, 0.45f), dark, false);
+            MakeBox(shop, "TILL", new Vector3(-18.25f, 1.7f, -18.1f), new Vector3(0.55f, 0.3f, 0.45f), dark, false);
 
-            // Sleeping colleague and chair.
-            BuildColleague(shop);
-            world.ShopPoint = new Vector3(-10.3f, 0.2f, -20.5f);
-            world.ShopSignPoint = new Vector3(-12.0f, 4.25f, -20.5f);
+            BuildColleague(parent);
+            world.ShopPoint = new Vector3(-16.45f, 0.2f, -20.5f);
+            world.ShopSignPoint = new Vector3(-19.2f, 4.25f, -20.5f);
 
             // Trash container. It is separate, near the conveyor start.
             var trash = new GameObject("TRASH").transform;
             trash.SetParent(parent);
             var trashMat = GetMaterial("trash", new Color(0.12f, 0.28f, 0.18f), 0.18f);
             var trashDark = GetMaterial("trash_dark", new Color(0.05f, 0.08f, 0.07f), 0.1f);
-            MakeBox(trash, "TRASH_BIN", new Vector3(5.2f, 0.75f, -13.2f), new Vector3(1.4f, 1.5f, 1.4f), trashMat);
-            MakeBox(trash, "TRASH_LID", new Vector3(5.2f, 1.56f, -13.2f), new Vector3(1.55f, 0.14f, 1.55f), trashDark);
-            MakeBox(trash, "TRASH_HOLE", new Vector3(5.2f, 1.53f, -13.2f), new Vector3(0.9f, 0.04f, 0.55f), trashDark, false);
-            BuildTextPlate(trash, "МУСОР", new Vector3(5.2f, 2.05f, -13.2f), Quaternion.Euler(0f, 90f, 0f), 0.55f,
-                new Color(0.5f, 0.9f, 0.6f), false);
-            world.TrashPoint = new Vector3(5.2f, 0.2f, -13.2f);
+            MakeBox(trash, "TRASH_BIN", new Vector3(17.2f, 0.75f, -30.5f), new Vector3(1.4f, 1.5f, 1.4f), trashMat);
+            MakeBox(trash, "TRASH_LID", new Vector3(17.2f, 1.56f, -30.5f), new Vector3(1.55f, 0.14f, 1.55f), trashDark);
+            MakeBox(trash, "TRASH_HOLE", new Vector3(17.2f, 1.53f, -30.5f), new Vector3(0.9f, 0.04f, 0.55f), trashDark, false);
+            var trashSignMat = GetMaterial("trash_sign", new Color(0.78f, 0.84f, 0.78f), 0.2f);
+            MakeBox(trash, "TRASH_SIGN_BG", new Vector3(16.45f, 1.05f, -30.5f), new Vector3(0.025f, 0.5f, 1.25f), trashSignMat, false);
+            BuildTextPlate(trash, "МУСОР", new Vector3(16.425f, 1.05f, -30.5f), Quaternion.Euler(0f, 90f, 0f), 0.52f,
+                new Color(0.05f, 0.07f, 0.05f), false);
+            world.TrashPoint = new Vector3(17.2f, 0.2f, -30.5f);
 
             BuildShopMarker(parent, world);
         }
@@ -552,7 +587,7 @@ namespace Gossnab
         {
             var markerRoot = new GameObject("SHOP_WAYPOINT");
             markerRoot.transform.SetParent(parent, false);
-            markerRoot.transform.position = new Vector3(-11.5f, 5.5f, -20.5f);
+            markerRoot.transform.position = new Vector3(-18.0f, 5.5f, -20.5f);
             var waypoint = markerRoot.AddComponent<ShopWaypoint>();
 
             var visual = new GameObject("SHOP_WAYPOINT_VISUAL").transform;
@@ -581,7 +616,7 @@ namespace Gossnab
             light.type = LightType.Point;
             light.color = new Color(0.2f, 0.68f, 1f);
             light.intensity = 2.4f;
-            light.range = 9f;
+            light.range = 12f;
             light.shadows = LightShadows.None;
 
             world.ShopMarker = waypoint;
@@ -635,8 +670,8 @@ namespace Gossnab
         {
             var chair = new GameObject("COLLEAGUE").transform;
             chair.SetParent(parent);
-            chair.position = new Vector3(-14.0f, 0f, -16.4f);
-            chair.rotation = Quaternion.Euler(0f, 65f, 0f);
+            chair.position = new Vector3(-18.35f, 0f, -28.75f);
+            chair.rotation = Quaternion.Euler(0f, 90f, 0f);
 
             var dark = GetMaterial("colleague_pants", new Color(0.12f, 0.16f, 0.22f), 0.15f);
             var shirt = GetMaterial("colleague_shirt", new Color(0.22f, 0.38f, 0.65f), 0.12f);
@@ -657,6 +692,66 @@ namespace Gossnab
                 new Color(0.55f, 0.75f, 0.95f), false);
         }
 
+        private static void BuildPvz(Transform parent, WarehouseWorld world)
+        {
+            var root = new GameObject("PVZ");
+            root.transform.SetParent(parent, false);
+            var dark = GetMaterial("pvz_dark", new Color(0.03f, 0.06f, 0.08f), 0.25f);
+            var blue = GetMaterial("pvz_blue", new Color(0.04f, 0.5f, 0.42f), 0.3f);
+            var counter = GetMaterial("pvz_counter", new Color(0.18f, 0.24f, 0.26f), 0.32f);
+            var warm = GetMaterial("pvz_warm", new Color(1f, 0.72f, 0.32f), 0.2f, 0f, true);
+            warm.SetColor("_EmissionColor", new Color(1f, 0.45f, 0.1f) * 1.4f);
+
+            MakeBox(root.transform, "PVZ_BACK", new Vector3(19.68f, 2.2f, -23f), new Vector3(0.12f, 4.3f, 9f), dark);
+            MakeBox(root.transform, "PVZ_FLOOR", new Vector3(18.35f, 0.02f, -23f), new Vector3(2.95f, 0.04f, 7.0f), counter, false);
+            MakeBox(root.transform, "PVZ_CEILING", new Vector3(18.35f, 3.22f, -23f), new Vector3(2.95f, 0.12f, 7.0f), dark, false);
+            MakeBox(root.transform, "PVZ_SIDE_N", new Vector3(18.35f, 1.6f, -26.35f), new Vector3(2.75f, 3.2f, 0.25f), dark);
+            MakeBox(root.transform, "PVZ_SIDE_S", new Vector3(18.35f, 1.6f, -19.65f), new Vector3(2.75f, 3.2f, 0.25f), dark);
+            MakeBox(root.transform, "PVZ_DOOR_HEADER", new Vector3(17.0f, 3.0f, -23f), new Vector3(0.2f, 0.45f, 6.8f), dark);
+            MakeBox(root.transform, "PVZ_DOOR_POST_N", new Vector3(17.0f, 1.5f, -26.35f), new Vector3(0.2f, 3.0f, 0.4f), dark);
+            MakeBox(root.transform, "PVZ_DOOR_POST_S", new Vector3(17.0f, 1.5f, -19.65f), new Vector3(0.2f, 3.0f, 0.4f), dark);
+            MakeBox(root.transform, "PVZ_COUNTER", new Vector3(18.35f, 0.75f, -23f), new Vector3(1.2f, 1.5f, 6.3f), counter);
+            MakeBox(root.transform, "PVZ_FRONT", new Vector3(17.74f, 0.85f, -23f), new Vector3(0.06f, 0.9f, 6.1f), blue, false);
+            MakeBox(root.transform, "PVZ_TOP", new Vector3(18.35f, 1.54f, -23f), new Vector3(1.45f, 0.12f, 6.5f), blue);
+            MakeBox(root.transform, "PVZ_GLOW", new Vector3(19.58f, 4.0f, -23f), new Vector3(0.05f, 0.1f, 7f), warm, false);
+
+            var lightGo = new GameObject("PVZ_LIGHT");
+            lightGo.transform.SetParent(root.transform);
+            lightGo.transform.position = new Vector3(18.0f, 2.85f, -23f);
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.72f, 0.38f);
+            light.intensity = 4.2f;
+            light.range = 7f;
+
+            BuildTextPlate(root.transform, "ПВЗ", new Vector3(19.55f, 4.25f, -23f),
+                Quaternion.Euler(0f, 90f, 0f), 1.05f, new Color(0.35f, 1f, 0.82f), true);
+            BuildTextPlate(root.transform, "ВЫДАЧА ЗАКАЗОВ", new Vector3(19.55f, 3.82f, -23f),
+                Quaternion.Euler(0f, 90f, 0f), 0.42f, new Color(0.72f, 1f, 0.9f), false);
+            BuildTextPlate(root.transform, "ВХОД В ПВЗ", new Vector3(16.96f, 3.5f, -23f),
+                Quaternion.Euler(0f, 90f, 0f), 0.42f, new Color(0.45f, 1f, 0.8f), true);
+
+            var customer = new GameObject("PVZ_CUSTOMER");
+            customer.transform.SetParent(root.transform, false);
+            customer.transform.position = new Vector3(19.05f, 0f, -23f);
+            customer.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+            var pants = GetMaterial("pvz_customer_pants", new Color(0.16f, 0.2f, 0.28f), 0.15f);
+            var shirt = GetMaterial("pvz_customer_shirt", new Color(0.7f, 0.3f, 0.32f), 0.15f);
+            var skin = GetMaterial("pvz_customer_skin", new Color(0.74f, 0.55f, 0.4f), 0.1f);
+            MakeBox(customer.transform, "CUST_LEGS", new Vector3(0f, 0.55f, 0f), new Vector3(0.48f, 1.1f, 0.4f), pants, false);
+            MakeBox(customer.transform, "CUST_TORSO", new Vector3(0f, 1.45f, 0f), new Vector3(0.68f, 0.72f, 0.45f), shirt, false);
+            MakeBox(customer.transform, "CUST_HEAD", new Vector3(0f, 1.98f, 0f), new Vector3(0.4f, 0.42f, 0.4f), skin, false);
+            MakeBox(customer.transform, "CUST_ARM_L", new Vector3(-0.4f, 1.45f, 0f), new Vector3(0.14f, 0.62f, 0.16f), shirt, false);
+            MakeBox(customer.transform, "CUST_ARM_R", new Vector3(0.4f, 1.45f, 0f), new Vector3(0.14f, 0.62f, 0.16f), shirt, false);
+            MakeBox(customer.transform, "CUST_HAIR", new Vector3(0f, 2.2f, 0f), new Vector3(0.43f, 0.08f, 0.43f), dark, false);
+            customer.SetActive(false);
+
+            root.SetActive(false);
+            world.PvzRoot = root;
+            world.PvzCustomer = customer;
+            world.PvzPoint = new Vector3(17.1f, 0.2f, -23f);
+        }
+
         private static void BuildLoadingDock(Transform parent)
         {
             var dock = new GameObject("LOADING_DOCK").transform;
@@ -666,20 +761,20 @@ namespace Gossnab
             var truckMat = GetMaterial("truck", new Color(0.7f, 0.73f, 0.75f), 0.32f);
             var glass = GetMaterial("truck_glass", new Color(0.12f, 0.22f, 0.3f), 0.7f);
 
-            MakeBox(dock, "DOCK_GATE", new Vector3(-16.62f, 3.1f, 18f), new Vector3(0.18f, 6.2f, 10f), dark);
+            MakeBox(dock, "DOCK_GATE", new Vector3(-19.62f, 3.1f, 18f), new Vector3(0.18f, 6.2f, 10f), dark);
             for (int i = 0; i < 8; i++)
             {
-                MakeBox(dock, "DOCK_LINE_" + i, new Vector3(-16.5f, 0.5f + i * 0.74f, 18f),
+                MakeBox(dock, "DOCK_LINE_" + i, new Vector3(-19.5f, 0.5f + i * 0.74f, 18f),
                     new Vector3(0.08f, 0.22f, 9.5f), i % 2 == 0 ? yellow : dark, false);
             }
-            MakeBox(dock, "DOCK_PLATFORM", new Vector3(-14f, 0.65f, 18f), new Vector3(4f, 1.3f, 10f), dark);
-            BuildTextPlate(dock, "ВЫГРУЗКА", new Vector3(-16.4f, 6.65f, 18f), Quaternion.Euler(0f, -90f, 0f), 0.82f,
+            MakeBox(dock, "DOCK_PLATFORM", new Vector3(-17f, 0.65f, 18f), new Vector3(4f, 1.3f, 10f), dark);
+            BuildTextPlate(dock, "ВЫГРУЗКА", new Vector3(-19.4f, 6.65f, 18f), Quaternion.Euler(0f, -90f, 0f), 0.82f,
                 new Color(1f, 0.8f, 0.35f), false);
 
             // A simplified truck backed into the dock.
             var truckRoot = new GameObject("TRUCK").transform;
             truckRoot.SetParent(dock);
-            truckRoot.position = new Vector3(-14.2f, 0f, 18f);
+            truckRoot.position = new Vector3(-17.2f, 0f, 18f);
             truckRoot.rotation = Quaternion.Euler(0f, 90f, 0f);
             MakeBox(truckRoot, "CARGO", new Vector3(0f, 2.6f, -2.4f), new Vector3(2.5f, 2.8f, 4.8f), truckMat);
             MakeBox(truckRoot, "CAB", new Vector3(0f, 1.8f, 1.1f), new Vector3(2.3f, 2.1f, 1.8f), truckMat);
@@ -767,7 +862,7 @@ namespace Gossnab
                     cylinder.transform.SetParent(details);
                     cylinder.transform.position = new Vector3(side * (14.1f + i * 0.45f), 6.45f, 0f);
                     cylinder.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                    cylinder.transform.localScale = new Vector3(i == 0 ? 0.12f : 0.07f, 28f, i == 0 ? 0.12f : 0.07f);
+                    cylinder.transform.localScale = new Vector3(i == 0 ? 0.12f : 0.07f, 32f, i == 0 ? 0.12f : 0.07f);
                     cylinder.GetComponent<MeshRenderer>().sharedMaterial = i == 0 ? pipeBlue : pipe;
                     Object.Destroy(cylinder.GetComponent<Collider>());
                 }
@@ -777,9 +872,9 @@ namespace Gossnab
             var posterBlue = GetMaterial("poster_blue", new Color(0.06f, 0.34f, 0.65f), 0.2f);
             for (int i = 0; i < 3; i++)
             {
-                float z = -14f + i * 12f;
-                MakeBox(details, "POSTER_W", new Vector3(-16.62f, 3.5f, z), new Vector3(0.04f, 1.4f, 1.9f), posterLight, false);
-                MakeBox(details, "POSTER_E", new Vector3(16.62f, 3.5f, z + 5f), new Vector3(0.04f, 1.4f, 1.9f), posterBlue, false);
+                float z = -18f + i * 14f;
+                MakeBox(details, "POSTER_W", new Vector3(-19.62f, 3.5f, z), new Vector3(0.04f, 1.4f, 1.9f), posterLight, false);
+                MakeBox(details, "POSTER_E", new Vector3(19.62f, 3.5f, z + 5f), new Vector3(0.04f, 1.4f, 1.9f), posterBlue, false);
             }
 
             var red = GetMaterial("extinguisher", new Color(0.78f, 0.09f, 0.08f), 0.35f);
@@ -789,11 +884,11 @@ namespace Gossnab
                 var ext = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 ext.name = "EXTINGUISHER";
                 ext.transform.SetParent(details);
-                ext.transform.position = new Vector3(-15.6f, 1.2f, -20f + i * 13f);
+                ext.transform.position = new Vector3(-18.6f, 1.2f, -24f + i * 16f);
                 ext.transform.localScale = new Vector3(0.16f, 0.45f, 0.16f);
                 ext.GetComponent<MeshRenderer>().sharedMaterial = red;
                 Object.Destroy(ext.GetComponent<Collider>());
-                MakeBox(details, "EXT_HOSE", new Vector3(-15.4f, 1.45f, -20f + i * 13f),
+                MakeBox(details, "EXT_HOSE", new Vector3(-18.4f, 1.45f, -24f + i * 16f),
                     new Vector3(0.06f, 0.38f, 0.06f), dark, false);
             }
 
@@ -837,13 +932,72 @@ namespace Gossnab
             }
         }
 
+        private static void BuildSecurityCameras(Transform parent, WarehouseWorld world)
+        {
+            var root = new GameObject("SECURITY_CAMERAS");
+            root.transform.SetParent(parent, false);
+            var dark = GetMaterial("camera_dark", new Color(0.055f, 0.065f, 0.08f), 0.3f, 0.2f);
+            var metal = GetMaterial("camera_metal", new Color(0.36f, 0.4f, 0.45f), 0.55f, 0.55f);
+            var lens = GetMaterial("camera_lens", new Color(0.02f, 0.05f, 0.09f), 0.9f, 0.2f);
+            var red = GetMaterial("camera_red", new Color(1f, 0.1f, 0.1f), 0.2f, 0f, true);
+            red.SetColor("_EmissionColor", new Color(1f, 0.04f, 0.04f) * 2.2f);
+
+            BuildSecurityCamera(root.transform, new Vector3(-19.42f, 6.2f, -30.2f), 35f, dark, metal, lens, red);
+            BuildSecurityCamera(root.transform, new Vector3(19.42f, 6.2f, -30.2f), -35f, dark, metal, lens, red);
+            BuildSecurityCamera(root.transform, new Vector3(-19.42f, 6.2f, 30.2f), 145f, dark, metal, lens, red);
+            BuildSecurityCamera(root.transform, new Vector3(19.42f, 6.2f, 30.2f), -145f, dark, metal, lens, red);
+
+            root.SetActive(false);
+            world.SecurityCameras = root;
+        }
+
+        private static void BuildSecurityCamera(Transform parent, Vector3 position, float yaw,
+            Material dark, Material metal, Material lens, Material red)
+        {
+            var camera = new GameObject("SECURITY_CAMERA").transform;
+            camera.SetParent(parent, false);
+            camera.position = position;
+            camera.rotation = Quaternion.Euler(32f, yaw, 0f);
+
+            MakeBox(camera, "CAM_MOUNT", new Vector3(0f, 0.12f, -0.05f),
+                new Vector3(0.34f, 0.5f, 0.12f), metal, false);
+            MakeBox(camera, "CAM_ARM", new Vector3(0f, -0.16f, 0.16f),
+                new Vector3(0.09f, 0.09f, 0.42f), metal, false);
+            MakeBox(camera, "CAM_BODY", new Vector3(0f, -0.28f, 0.42f),
+                new Vector3(0.36f, 0.3f, 0.66f), dark, false);
+            MakeBox(camera, "CAM_HOOD", new Vector3(0f, -0.12f, 0.47f),
+                new Vector3(0.4f, 0.06f, 0.74f), metal, false);
+
+            var lensGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            lensGo.name = "CAM_LENS";
+            lensGo.transform.SetParent(camera, false);
+            lensGo.transform.localPosition = new Vector3(0f, -0.28f, 0.78f);
+            lensGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            lensGo.transform.localScale = new Vector3(0.17f, 0.06f, 0.17f);
+            Object.Destroy(lensGo.GetComponent<Collider>());
+            lensGo.GetComponent<MeshRenderer>().sharedMaterial = lens;
+
+            MakeBox(camera, "CAM_LED", new Vector3(0.12f, -0.17f, 0.34f),
+                new Vector3(0.06f, 0.06f, 0.06f), red, false);
+
+            var lightGo = new GameObject("CAM_RED_LIGHT");
+            lightGo.transform.SetParent(camera, false);
+            lightGo.transform.localPosition = new Vector3(0.12f, -0.17f, 0.38f);
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.08f, 0.08f);
+            light.intensity = 0.45f;
+            light.range = 2.2f;
+            light.shadows = LightShadows.None;
+        }
+
         private static void BuildLights(Transform parent)
         {            var lampMat = GetMaterial("lamp_panel", new Color(0.85f, 0.93f, 1f), 0.2f, 0f, true);
             lampMat.SetColor("_EmissionColor", new Color(0.65f, 0.8f, 1f) * 2.2f);
 
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 9; i++)
             {
-                float z = -23f + i * 8f;
+                float z = -28f + i * 7f;
                 for (int side = -1; side <= 1; side++)
                 {
                     if (side == 0) continue;
@@ -857,7 +1011,29 @@ namespace Gossnab
                     var light = lightGo.AddComponent<Light>();
                     light.type = LightType.Point;
                     light.color = new Color(0.72f, 0.84f, 1f);
-                    light.intensity = 4.2f;
+                    light.intensity = 5.8f;
+                    light.range = 22f;
+                    light.shadows = LightShadows.None;
+                }
+            }
+
+            // Side lamps over the rack aisles.
+            float[] sideLampZ = { -21f, -7f, 7f, 21f };
+            for (int i = 0; i < sideLampZ.Length; i++)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var panel = MakeBox(parent, "SIDE_LAMP", new Vector3(side * 11.4f, 7.35f, sideLampZ[i]),
+                        new Vector3(2.2f, 0.08f, 0.42f), lampMat, false);
+                    panel.GetComponent<MeshRenderer>().sharedMaterial = lampMat;
+
+                    var lightGo = new GameObject("SIDE_CEILING_LIGHT");
+                    lightGo.transform.SetParent(parent);
+                    lightGo.transform.position = new Vector3(side * 11.4f, 6.8f, sideLampZ[i]);
+                    var light = lightGo.AddComponent<Light>();
+                    light.type = LightType.Point;
+                    light.color = new Color(0.8f, 0.88f, 1f);
+                    light.intensity = 4.8f;
                     light.range = 18f;
                     light.shadows = LightShadows.None;
                 }
@@ -866,7 +1042,7 @@ namespace Gossnab
             // Warm light at the loading portal.
             var portalLightGo = new GameObject("PORTAL_LIGHT");
             portalLightGo.transform.SetParent(parent);
-            portalLightGo.transform.position = new Vector3(0f, 4f, 24.5f);
+            portalLightGo.transform.position = new Vector3(0f, 4f, 28.5f);
             var portalLight = portalLightGo.AddComponent<Light>();
             portalLight.type = LightType.Point;
             portalLight.color = new Color(0.65f, 0.82f, 1f);
@@ -874,17 +1050,78 @@ namespace Gossnab
             portalLight.range = 22f;
 
             // Centered fill along the conveyor aisle.
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
+                float z = -23f + i * 11.5f;
                 var fillGo = new GameObject("AISLE_FILL_LIGHT");
                 fillGo.transform.SetParent(parent);
-                fillGo.transform.position = new Vector3(0f, 4.8f, -19f + i * 12f);
+                fillGo.transform.position = new Vector3(0f, 4.8f, z);
                 var fill = fillGo.AddComponent<Light>();
                 fill.type = LightType.Point;
                 fill.color = new Color(0.74f, 0.84f, 0.98f);
-                fill.intensity = 2.6f;
+                fill.intensity = 3.0f;
                 fill.range = 18f;
                 fill.shadows = LightShadows.None;
+
+                var spotGo = new GameObject("CEILING_SPOT");
+                spotGo.transform.SetParent(parent);
+                spotGo.transform.position = new Vector3(0f, 6.9f, z);
+                spotGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                var spot = spotGo.AddComponent<Light>();
+                spot.type = LightType.Spot;
+                spot.color = new Color(1f, 0.9f, 0.76f);
+                spot.intensity = 8.0f;
+                spot.range = 26f;
+                spot.spotAngle = 84f;
+                spot.innerSpotAngle = 48f;
+                spot.shadows = LightShadows.Soft;
+                spot.shadowStrength = 0.65f;
+            }
+
+            // Warm light over the wall shop and Koly's corner.
+            for (int i = 0; i < 2; i++)
+            {
+                var shopSpotGo = new GameObject("SHOP_CEILING_SPOT");
+                shopSpotGo.transform.SetParent(parent);
+                shopSpotGo.transform.position = new Vector3(-17.2f, 6.9f, i == 0 ? -20.5f : -28.5f);
+                shopSpotGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                var shopSpot = shopSpotGo.AddComponent<Light>();
+                shopSpot.type = LightType.Spot;
+                shopSpot.color = new Color(1f, 0.88f, 0.7f);
+                shopSpot.intensity = 8.5f;
+                shopSpot.range = 18f;
+                shopSpot.spotAngle = 72f;
+                shopSpot.innerSpotAngle = 44f;
+                shopSpot.shadows = LightShadows.Soft;
+                shopSpot.shadowStrength = 0.6f;
+            }
+
+            var kolyLightGo = new GameObject("KOLY_CORNER_LIGHT");
+            kolyLightGo.transform.SetParent(parent);
+            kolyLightGo.transform.position = new Vector3(-17.0f, 2.5f, -28.4f);
+            var kolyLight = kolyLightGo.AddComponent<Light>();
+            kolyLight.type = LightType.Point;
+            kolyLight.color = new Color(1f, 0.82f, 0.58f);
+            kolyLight.intensity = 3.6f;
+            kolyLight.range = 6.5f;
+            kolyLight.shadows = LightShadows.None;
+
+            // Extra downward light over the shop / equipment area.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var equipmentSpotGo = new GameObject("SHOP_CEILING_SPOT");
+                equipmentSpotGo.transform.SetParent(parent);
+                equipmentSpotGo.transform.position = new Vector3(side * 5.8f, 6.9f, -18.5f);
+                equipmentSpotGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                var equipmentSpot = equipmentSpotGo.AddComponent<Light>();
+                equipmentSpot.type = LightType.Spot;
+                equipmentSpot.color = new Color(1f, 0.9f, 0.76f);
+                equipmentSpot.intensity = 6.5f;
+                equipmentSpot.range = 18f;
+                equipmentSpot.spotAngle = 76f;
+                equipmentSpot.innerSpotAngle = 46f;
+                equipmentSpot.shadows = LightShadows.Soft;
+                equipmentSpot.shadowStrength = 0.6f;
             }
         }
 
@@ -908,6 +1145,26 @@ namespace Gossnab
             return go;
         }
 
+        private static Material WorldTextMaterial
+        {
+            get
+            {
+                if (_textMaterial != null) return _textMaterial;
+                var shader = Shader.Find("Sprites/Default");
+                if (shader == null) shader = Shader.Find("GUI/Text Shader");
+                _textMaterial = new Material(shader);
+                _textMaterial.name = "MAT_WORLD_TEXT";
+                if (UiFont != null && UiFont.material != null)
+                {
+                    _textMaterial.mainTexture = UiFont.material.mainTexture;
+                }
+                _textMaterial.color = Color.white;
+                _textMaterial.renderQueue = 3000;
+                Debug.Log("WORLD_TEXT_MATERIAL shader=" + _textMaterial.shader.name);
+                return _textMaterial;
+            }
+        }
+
         public static void BuildTextPlate(Transform parent, string text, Vector3 position, Quaternion rotation,
             float size, Color color, bool withBacking = false)
         {
@@ -926,14 +1183,14 @@ namespace Gossnab
             mesh.color = color;
             mesh.richText = true;
             var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = UiFont.material;
+            renderer.sharedMaterial = WorldTextMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
 
             if (withBacking)
             {
                 var backingMat = GetMaterial("text_backing", new Color(0.02f, 0.03f, 0.045f, 1f), 0.1f);
-                var backing = MakeBox(parent, "TEXT_BACKING", position + rotation * new Vector3(0f, 0f, 0.012f),
+                var backing = MakeBox(parent, "TEXT_BACKING", position + rotation * new Vector3(0f, 0f, 0.022f),
                     new Vector3(size * text.Length * 0.32f, size * 0.55f, 0.02f), backingMat, false);
                 backing.transform.rotation = rotation;
                 backing.transform.SetSiblingIndex(go.transform.GetSiblingIndex());
@@ -956,7 +1213,7 @@ namespace Gossnab
             mesh.color = color;
             mesh.richText = true;
             var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = UiFont.material;
+            renderer.sharedMaterial = WorldTextMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             return mesh;
@@ -1054,4 +1311,3 @@ namespace Gossnab
         }
     }
 }
-
