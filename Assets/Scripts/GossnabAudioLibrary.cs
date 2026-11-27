@@ -21,9 +21,11 @@ namespace Gossnab
         public AudioClip glassBreak;
         public AudioClip shopOpen;
         public AudioClip shopBuy;
+        public AudioClip scan;
         public AudioClip alert;
         public AudioClip newPackage;
         public AudioClip newPremiumPackage;
+        public AudioClip newPvzPackage;
         public AudioClip[] sleepSounds;
     }
 }

@@ -83,6 +83,7 @@ namespace Gossnab
                 case "cap": return "shop_cap";
                 case "detector": return "shop_detector";
                 case "phone": return "shop_phone";
+                case "tablet": return "shop_tablet";
                 default: return "shop_colleague";
             }
         }
@@ -149,6 +150,9 @@ namespace Gossnab
                 case "shop_cap": DrawCap(p); break;
                 case "shop_detector": DrawDetector(p); break;
                 case "shop_phone": DrawPhone(p); break;
+                case "shop_tablet": DrawTablet(p); break;
+                case "flag_ru": DrawFlagRu(p); break;
+                case "flag_uk": DrawFlagUk(p); break;
                 case "shop_colleague": DrawSleeper(p); break;
                 default: DrawCheck(p); break;
             }
@@ -525,6 +529,40 @@ namespace Gossnab
             p.Circle(48, 77, 4, new Color32(20, 30, 35, 255));
             p.FillRect(42, 72, 12, 3, new Color32(190, 255, 245, 255));
             p.Line(42, 32, 53, 44, 3, Teal);
+        }
+
+        private static void DrawTablet(Painter p)
+        {
+            p.FillRect(16, 16, 64, 64, Ink);
+            p.FillRect(21, 21, 54, 54, new Color32(215, 232, 255, 255));
+            p.FillRect(27, 27, 42, 6, new Color32(60, 105, 190, 255));
+            p.FillRect(27, 40, 18, 11, Blue);
+            p.FillRect(50, 40, 18, 11, Blue);
+            p.FillRect(27, 56, 18, 10, Teal);
+            p.FillRect(50, 56, 18, 10, Teal);
+            p.Line(27, 38, 69, 38, 2, new Color32(120, 145, 180, 255));
+            p.FillRect(45, 83, 18, 4, Ink);
+        }
+
+        private static void DrawFlagRu(Painter p)
+        {
+            p.FillRect(12, 18, 72, 60, Ink);
+            p.FillRect(14, 20, 68, 18, White);
+            p.FillRect(14, 39, 68, 18, new Color32(30, 80, 190, 255));
+            p.FillRect(14, 58, 68, 18, new Color32(210, 35, 45, 255));
+        }
+
+        private static void DrawFlagUk(Painter p)
+        {
+            p.FillRect(12, 18, 72, 60, new Color32(18, 48, 125, 255));
+            p.Line(14, 20, 82, 76, 10, White);
+            p.Line(82, 20, 14, 76, 10, White);
+            p.Line(14, 20, 82, 76, 4, new Color32(210, 35, 45, 255));
+            p.Line(82, 20, 14, 76, 4, new Color32(210, 35, 45, 255));
+            p.FillRect(44, 20, 8, 56, White);
+            p.FillRect(14, 44, 68, 8, White);
+            p.FillRect(46, 20, 4, 56, new Color32(210, 35, 45, 255));
+            p.FillRect(14, 46, 68, 4, new Color32(210, 35, 45, 255));
         }
 
         private static void DrawSleeper(Painter p)

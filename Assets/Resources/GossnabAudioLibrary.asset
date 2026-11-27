@@ -23,6 +23,8 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 192192959e9c435428f685bdab56ee3c, type: 3}
   - {fileID: 8300000, guid: 1be1381f45f3661429b3570a874f71fa, type: 3}
   - {fileID: 8300000, guid: 220b3fd3dd37c5b4ea8868cb0c58a9b8, type: 3}
+  - {fileID: 8300000, guid: b715e399a3748bf48b38a90f18afee54, type: 3}
+  - {fileID: 8300000, guid: 44dccea3d9785354ebb3b58ce4113512, type: 3}
   endGameMusic:
   - {fileID: 8300000, guid: b6aa406074c36fa488cc013d127cf07f, type: 3}
   - {fileID: 8300000, guid: 50b8933e8d690cc439f973d71247340c, type: 3}
@@ -50,9 +52,11 @@ MonoBehaviour:
   glassBreak: {fileID: 8300000, guid: dc4e764a1637e514382999d03e8e9285, type: 3}
   shopOpen: {fileID: 8300000, guid: 657cbee95cf01a245a4639d339e3f606, type: 3}
   shopBuy: {fileID: 8300000, guid: 3fe08ba17a08d6b4b9774391faf4524b, type: 3}
+  scan: {fileID: 8300000, guid: c9dfad33438ba0742b29d4d82dc95d43, type: 3}
   alert: {fileID: 8300000, guid: ddc78c14057e83c4c844ebb2ce326a99, type: 3}
   newPackage: {fileID: 8300000, guid: cc2b4379cce3d314e943657df4cd4fd4, type: 3}
   newPremiumPackage: {fileID: 8300000, guid: 47811c57510cdc74b890a473971b02a5, type: 3}
+  newPvzPackage: {fileID: 8300000, guid: fbb924c623d3a9b4680a3e4e71e738a4, type: 3}
   sleepSounds:
   - {fileID: 8300000, guid: 8ebe7fab3c34b4a43ba5961cab3712fa, type: 3}
   - {fileID: 8300000, guid: 3094bb99afa7b1b419bad1765ca8b1ce, type: 3}

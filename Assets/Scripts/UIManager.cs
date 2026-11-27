@@ -35,6 +35,7 @@ namespace Gossnab
         private Label _healthText;
         private VisualElement _staminaFill;
         private Label _staminaText;
+        private Label _rateLabel;
         private Label _cameraWarning;
         private VisualElement _errorPips;
         private Label _hintLabel;
@@ -62,6 +63,7 @@ namespace Gossnab
         private Package _shownPremiumPackage;
 
         private VisualElement _pvzCard;
+        private VisualElement _pvzPremiumBadge;
         private Label _pvzTime;
         private Label _pvzInfo;
         private Label _pvzReward;
@@ -79,6 +81,9 @@ namespace Gossnab
         private Label _promptLabel;
         private VisualElement _promptKeyPanel;
         private Label _promptKey;
+        private VisualElement _promptKey2Panel;
+        private Label _promptKey2;
+        private Label _promptLabel2;
         private VisualElement _crosshairDot;
         private VisualElement _crosshairRing;
 
@@ -132,6 +137,7 @@ namespace Gossnab
         private UiActionButton _eventHoldButton;
         private Label _eventHoldLabel;
         private VisualElement _eventHoldFill;
+        private VisualElement _eventMentionedIcons;
         private bool _eventHolding;
         private float _eventHoldTime;
         private const float EventHoldSeconds = 0.5f;
@@ -141,6 +147,16 @@ namespace Gossnab
         private readonly List<ShopItemDef> _shopDisplayItems = new List<ShopItemDef>();
         private Label _shopMoney;
         private Label _shopNotice;
+        private VisualElement _shopDetailPanel;
+        private Image _shopDetailImage;
+        private Label _shopDetailTitle;
+        private Label _shopDetailBody;
+        private Label _shopDetailPrice;
+        private VisualElement _shopDetailIcon;
+        private VisualElement _shopDetailIcons;
+        private string _shopSelectedId;
+        private readonly Dictionary<string, VisualElement> _shopCards =
+            new Dictionary<string, VisualElement>();
         private bool _shopOpen;
         private int _uiInputFrame = -1;
         private int _journalOpenedFrame = -1;
@@ -229,6 +245,62 @@ namespace Gossnab
                 var inputModule = eventSystemGo.AddComponent<InputSystemUIInputModule>();
                 inputModule.AssignDefaultActions();
             }
+        }
+
+        public void SwitchLanguage(GameLanguage language)
+        {
+            if (Loc.Language == language) return;
+            Loc.SetLanguage(language);
+            if (_root != null)
+            {
+                _root.schedule.Execute(RebuildUIForLanguage).ExecuteLater(1);
+            }
+        }
+
+        private void RebuildUIForLanguage()
+        {
+            bool wasMainMenu = _mainMenuOpen;
+            bool wasSettings = _settingsOpen;
+            if (_root == null || _game == null) return;
+
+            _root.Clear();
+            _hud = null;
+            _overlays = null;
+            _mainMenuOpen = false;
+            _introOpen = false;
+            _difficultyOpen = false;
+            _difficultyDetailsOpen = false;
+            _tutorialChoiceOpen = false;
+            _pauseOpen = false;
+            _settingsOpen = false;
+            _debugOpen = false;
+            _shopOpen = false;
+            _journalOpen = false;
+            _endOpen = false;
+            _eventOpen = false;
+            _shownOrderPackage = null;
+            _shownPremiumPackage = null;
+
+            BuildHud();
+            BuildOverlays();
+            SetHudVisible(false);
+
+            if (wasSettings)
+            {
+                OpenSettings(false);
+                return;
+            }
+            if (!_game.Started)
+            {
+                ShowMainMenu();
+                return;
+            }
+            if (wasMainMenu)
+            {
+                ShowMainMenu();
+                return;
+            }
+            if (!_game.IsGameOver) SetHudVisible(true);
         }
 
         private void BuildHud()
@@ -355,6 +427,16 @@ namespace Gossnab
                 _errorPips.Add(pip);
             }
 
+            var rateRow = new VisualElement();
+            rateRow.style.flexDirection = FlexDirection.Row;
+            rateRow.style.justifyContent = Justify.SpaceBetween;
+            rateRow.style.alignItems = Align.Center;
+            rateRow.style.marginTop = 7;
+            healthCard.Add(rateRow);
+            rateRow.Add(Label("ЗАКАЗОВ В МИНУТУ", 10, TextDim, true));
+            _rateLabel = Label("0.0 / мин", 11, AccentSoft, true);
+            rateRow.Add(_rateLabel);
+
             // Center objective.
             var center = new VisualElement();
             center.style.flexGrow = 1;
@@ -414,7 +496,7 @@ namespace Gossnab
             header.style.justifyContent = Justify.SpaceBetween;
             header.style.alignItems = Align.Center;
             card.Add(header);
-            header.Add(Label("КАРТОЧКА ТОВАРА", 10, AccentSoft, true));
+            header.Add(Label("ОСНОВНОЙ ЗАКАЗ", 10, AccentSoft, true));
             _orderHeaderNumber = Label("#0000", 17, TextMain, true);
             header.Add(_orderHeaderNumber);
 
@@ -525,8 +607,21 @@ namespace Gossnab
             var header = new VisualElement();
             header.style.flexDirection = FlexDirection.Row;
             header.style.justifyContent = Justify.SpaceBetween;
+            header.style.alignItems = Align.Center;
             card.Add(header);
-            header.Add(Label("ПВЗ · ВЫДАЧА", 11, new Color(0.4f, 1f, 0.8f), true));
+
+            var titleRow = new VisualElement();
+            titleRow.style.flexDirection = FlexDirection.Row;
+            titleRow.style.alignItems = Align.Center;
+            header.Add(titleRow);
+            titleRow.Add(Label("ПВЗ ЗАКАЗ", 11, new Color(0.4f, 1f, 0.8f), true));
+            _pvzPremiumBadge = MakeIconBadge(IconFactory.TraitKey(CargoTrait.Premium), 26, Gold);
+            _pvzPremiumBadge.style.marginLeft = 8;
+            _pvzPremiumBadge.style.marginRight = 0;
+            _pvzPremiumBadge.style.marginBottom = 0;
+            _pvzPremiumBadge.style.display = DisplayStyle.None;
+            titleRow.Add(_pvzPremiumBadge);
+
             _pvzTime = Label("01:30", 17, new Color(0.4f, 1f, 0.8f), true);
             header.Add(_pvzTime);
 
@@ -629,8 +724,33 @@ namespace Gossnab
 
             _promptLabel = Label("", 16, TextMain, true);
             _promptLabel.style.whiteSpace = WhiteSpace.Normal;
-            _promptLabel.style.maxWidth = 620;
+            _promptLabel.style.maxWidth = 520;
             _promptPanel.Add(_promptLabel);
+
+            _promptKey2Panel = Panel(new Color(0.1f, 0.17f, 0.24f, 1f), 4);
+            _promptKey2Panel.style.minWidth = 34;
+            _promptKey2Panel.style.height = 26;
+            _promptKey2Panel.style.marginLeft = 18;
+            _promptKey2Panel.style.marginRight = 9;
+            _promptKey2Panel.style.borderTopWidth = 1;
+            _promptKey2Panel.style.borderBottomWidth = 2;
+            _promptKey2Panel.style.borderLeftWidth = 1;
+            _promptKey2Panel.style.borderRightWidth = 1;
+            _promptKey2Panel.style.borderTopColor = new Color(0.38f, 0.55f, 0.7f);
+            _promptKey2Panel.style.borderBottomColor = new Color(0.05f, 0.08f, 0.11f);
+            _promptKey2Panel.style.borderLeftColor = new Color(0.22f, 0.34f, 0.45f);
+            _promptKey2Panel.style.borderRightColor = new Color(0.22f, 0.34f, 0.45f);
+            _promptKey2Panel.style.display = DisplayStyle.None;
+            _promptPanel.Add(_promptKey2Panel);
+            _promptKey2 = Label("ПКМ", 12, TextMain, true);
+            _promptKey2.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _promptKey2Panel.Add(_promptKey2);
+
+            _promptLabel2 = Label("", 16, TextMain, true);
+            _promptLabel2.style.whiteSpace = WhiteSpace.Normal;
+            _promptLabel2.style.maxWidth = 300;
+            _promptLabel2.style.display = DisplayStyle.None;
+            _promptPanel.Add(_promptLabel2);
 
             // Toast above prompt.
             var toastCenter = new VisualElement();
@@ -907,7 +1027,7 @@ namespace Gossnab
 
             for (int i = 0; i < bullets.Length; i++)
             {
-                var bullet = Label("• " + bullets[i], 13, new Color(0.78f, 0.84f, 0.9f));
+                var bullet = Label("• " + Loc.T(bullets[i]), 13, new Color(0.78f, 0.84f, 0.9f));
                 bullet.style.whiteSpace = WhiteSpace.Normal;
                 bullet.style.marginBottom = 4;
                 option.Add(bullet);
@@ -957,6 +1077,7 @@ namespace Gossnab
             scroll.style.flexGrow = 1;
             scroll.style.maxHeight = 660;
             scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            StyleScrollbars(scroll);
             card.Add(scroll);
 
             var content = new VisualElement();
@@ -1165,6 +1286,17 @@ namespace Gossnab
             quit.style.marginTop = 12;
             content.Add(quit);
 
+            var languageRow = new VisualElement();
+            languageRow.style.flexDirection = FlexDirection.Row;
+            languageRow.style.marginTop = 16;
+            content.Add(languageRow);
+            var ru = MakeLanguageButton("РУССКИЙ", "flag_ru",
+                () => SwitchLanguage(GameLanguage.Russian));
+            ru.style.marginRight = 10;
+            languageRow.Add(ru);
+            languageRow.Add(MakeLanguageButton("ENGLISH", "flag_uk",
+                () => SwitchLanguage(GameLanguage.English)));
+
             var version = Label("v1.0.1  •  UNITY 6  •  UI TOOLKIT", 11, new Color(0.35f, 0.45f, 0.56f), true);
             version.style.position = Position.Absolute;
             version.style.right = 26;
@@ -1335,6 +1467,17 @@ namespace Gossnab
             back.style.marginTop = 28;
             window.Add(back);
 
+            var languageRow = new VisualElement();
+            languageRow.style.flexDirection = FlexDirection.Row;
+            languageRow.style.marginTop = 16;
+            window.Add(languageRow);
+            var ru = MakeLanguageButton("РУССКИЙ", "flag_ru",
+                () => SwitchLanguage(GameLanguage.Russian));
+            ru.style.marginRight = 10;
+            languageRow.Add(ru);
+            languageRow.Add(MakeLanguageButton("ENGLISH", "flag_uk",
+                () => SwitchLanguage(GameLanguage.English)));
+
             RefreshFullscreenUI();
         }
 
@@ -1473,7 +1616,7 @@ namespace Gossnab
         {
             if (_tutorialsButton == null || _game == null) return;
             var label = _tutorialsButton.Q<Label>();
-            if (label != null) label.text = _game.ModalTutorialsEnabled ? "ВКЛ" : "ВЫКЛ";
+            if (label != null) label.text = _game.ModalTutorialsEnabled ? Loc.T("ВКЛ") : Loc.T("ВЫКЛ");
         }
 
         private void RefreshMusicPlayer()
@@ -1484,15 +1627,16 @@ namespace Gossnab
                 audio.PlaylistOverride == 1 ? "GENERAL" : "END";
             if (_musicPlaylistLabel != null)
             {
-                _musicPlaylistLabel.text = "ПЛЕЙЛИСТ: " + mode + "   ·   ИГРАЕТ: " + audio.MusicModeName;
+                _musicPlaylistLabel.text = Loc.T("ПЛЕЙЛИСТ: ") + Loc.T(mode) +
+                                           Loc.T("   ·   ИГРАЕТ: ") + Loc.T(audio.MusicModeName);
             }
             if (_musicTrackLabel != null) _musicTrackLabel.text = audio.CurrentTrackName;
             if (_musicModeLabel != null)
             {
                 _musicModeLabel.text = audio.GameplayMusicMode
-                    ? "Смена · " + GossnabText.Time(audio.CurrentTrackTime) + " / " +
+                    ? Loc.T("Смена · ") + GossnabText.Time(audio.CurrentTrackTime) + " / " +
                       GossnabText.Time(audio.CurrentTrackLength)
-                    : "Меню · музыкальный фон";
+                    : Loc.T("Меню · музыкальный фон");
             }
         }
 
@@ -1572,7 +1716,8 @@ namespace Gossnab
             _overlays.Add(_debugOverlay);
 
             var window = Panel(new Color(0.025f, 0.04f, 0.055f, 0.99f), 12);
-            window.style.width = 920;
+            window.style.width = 1000;
+            window.style.maxHeight = 860;
             window.style.paddingLeft = 28;
             window.style.paddingRight = 28;
             window.style.paddingTop = 22;
@@ -1589,31 +1734,76 @@ namespace Gossnab
             var titleBlock = new VisualElement();
             header.Add(titleBlock);
             titleBlock.Add(Label("DEBUG MENU", 34, new Color(1f, 0.66f, 0.25f), true));
-            titleBlock.Add(Label("Ctrl + Shift + D", 14, TextDim));
+            titleBlock.Add(Label("Ctrl + Shift + E", 14, TextDim));
             var close = MakeButton("ЗАКРЫТЬ", new Color(0.1f, 0.08f, 0.06f), new Color(0.4f, 0.25f, 0.12f), CloseDebug);
             close.style.width = 150;
             close.style.height = 42;
             header.Add(close);
 
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.maxHeight = 700;
+            scroll.style.marginTop = 14;
+            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            StyleScrollbars(scroll);
+            window.Add(scroll);
+
             var grid = new VisualElement();
             grid.style.flexDirection = FlexDirection.Row;
             grid.style.flexWrap = Wrap.Wrap;
             grid.style.justifyContent = Justify.SpaceBetween;
-            grid.style.marginTop = 18;
-            window.Add(grid);
+            scroll.Add(grid);
 
-            AddDebugButton(grid, "+1000 ₽", () => { _game.Money += 1000; });
+            AddDebugSection(grid, "СМЕНА И ДЕНЬГИ");
+            AddDebugButton(grid, "+1 000 ₽", () => { _game.Money += 1000; });
+            AddDebugButton(grid, "+10 000 ₽", () => { _game.Money += 10000; });
             AddDebugButton(grid, "+1 ОТПРАВКА", () => { _game.Delivered++; });
-            AddDebugButton(grid, "29 ОТПРАВОК", () => { _game.Delivered = 29; });
+            AddDebugButton(grid, "+10 ОТПРАВОК", () => { _game.Delivered += 10; });
+            AddDebugButton(grid, "ЦЕЛЬ −1", () => { _game.Delivered = Mathf.Max(0, _game.TargetDeliveries - 1); });
             AddDebugButton(grid, "+1 ОШИБКА", () => _game.AddMistake("DEBUG: тестовая ошибка", 0));
             AddDebugButton(grid, "ИСЦЕЛИТЬ", () => { _game.Health = 100f; });
-            AddDebugButton(grid, "ВЫДАТЬ ВСЁ", () => _game.DebugGiveAll());
-            AddDebugButton(grid, "ПРЕМИУМ", () => { CloseDebug(); _game.DebugTriggerPremium(); });
-            AddDebugButton(grid, "ДОСТАВИТЬ ТЕКУЩУЮ", () => { CloseDebug(); _game.DebugDeliverCurrent(); });
+            AddDebugButton(grid, "СТАМИНА MAX", () => { _game.Stamina = _game.StaminaMax; });
             AddDebugButton(grid, "ОБНУЛИТЬ РИСК", () => { _game.ContrabandRisk = _game.ContrabandStartRisk; });
+            AddDebugButton(grid, "ВЫДАТЬ ВСЁ", () => _game.DebugGiveAll());
+
+            AddDebugSection(grid, "ЗАКАЗЫ");
+            AddDebugButton(grid, "ПРЕМИУМ-ЗАКАЗ", () => { CloseDebug(); _game.DebugTriggerPremium(); });
+            AddDebugButton(grid, "ДОСТАВИТЬ ТЕКУЩУЮ", () => { CloseDebug(); _game.DebugDeliverCurrent(); });
+            AddDebugButton(grid, "ПЛАНШЕТ", () => { _game.HasTablet = true; });
+            AddDebugButton(grid, "ТЕЛЕФОН", () => { _game.HasPhone = true; });
+            AddDebugButton(grid, "ЖУРНАЛ", () => { _game.HasJournal = true; });
+            AddDebugButton(grid, "ПВЗ ОТКРЫТЬ", () => { CloseDebug(); _game.DebugTriggerPvzEventForTest(); });
+
+            AddDebugSection(grid, "ХАРДКОР-ИВЕНТЫ");
+            AddDebugButton(grid, "СКАНЕР", () => { CloseDebug(); _game.DebugTriggerHardcoreEvent(0); });
+            AddDebugButton(grid, "ОПЕЧАТАННЫЕ", () => { CloseDebug(); _game.DebugTriggerHardcoreEvent(1); });
+            AddDebugButton(grid, "НЕСАНКЦ. ТЕХНИКА", () => { CloseDebug(); _game.DebugTriggerHardcoreEvent(2); });
+            AddDebugButton(grid, "ГРЫЖА", () => { CloseDebug(); _game.DebugTriggerHardcoreEvent(3); });
+            AddDebugButton(grid, "УВОЛИТЬ КОЛЮ", () => { CloseDebug(); _game.DebugTriggerHardcoreEvent(4); });
+            AddDebugButton(grid, "ПОСТАВИТЬ КАМЕРЫ", () =>
+            {
+                CloseDebug();
+                _game.DebugShowCameras();
+                ShowEvent("КАМЕРЫ НА СКЛАДЕ",
+                    "Начальник поставил камеры. Теперь простой на месте списывает " +
+                    Mathf.RoundToInt(_game.IdlePenaltyPerSecond) + " ₽ за каждую секунду.\n\n" +
+                    "Чтобы снять камеры, доставляйте больше 2 посылок в минуту.",
+                    "Понятно", new Color(1f, 0.38f, 0.34f), "good_pace", "security_camera");
+            });
+            AddDebugButton(grid, "СНЯТЬ КАМЕРЫ", () => _game.DebugRemoveCameras());
+
+            AddDebugSection(grid, "ПРОЧЕЕ");
             AddDebugButton(grid, "ПОБЕДА", () => _game.DebugWin());
             AddDebugButton(grid, "УВОЛИТЬ", () => _game.DebugLose());
             AddDebugButton(grid, "В МЕНЮ", () => { if (_game != null) _game.ReturnToMainMenu(); });
+        }
+
+        private void AddDebugSection(VisualElement grid, string text)
+        {
+            var label = Label(text, 14, new Color(1f, 0.66f, 0.25f), true);
+            label.style.width = Length.Percent(100f);
+            label.style.marginTop = 10;
+            label.style.marginBottom = 4;
+            grid.Add(label);
         }
 
         private void AddDebugButton(VisualElement grid, string text, Action action)
@@ -1683,7 +1873,7 @@ namespace Gossnab
         private void RefreshFullscreenUI()
         {
             if (_fullscreenValueLabel == null) return;
-            _fullscreenValueLabel.text = _fullscreen ? "ВКЛ" : "ВЫКЛ";
+            _fullscreenValueLabel.text = _fullscreen ? Loc.T("ВКЛ") : Loc.T("ВЫКЛ");
             _fullscreenValueLabel.style.color = _fullscreen ? Success : TextDim;
         }
 
@@ -1813,6 +2003,12 @@ namespace Gossnab
             _eventBody.style.marginTop = 15;
             content.Add(_eventBody);
 
+            _eventMentionedIcons = new VisualElement();
+            _eventMentionedIcons.style.flexDirection = FlexDirection.Row;
+            _eventMentionedIcons.style.flexWrap = Wrap.Wrap;
+            _eventMentionedIcons.style.marginTop = 10;
+            content.Add(_eventMentionedIcons);
+
             var footer = new VisualElement();
             footer.style.flexDirection = FlexDirection.Row;
             footer.style.alignItems = Align.Center;
@@ -1866,7 +2062,7 @@ namespace Gossnab
 
         private void ResetEventHoldLabel()
         {
-            if (_eventHoldLabel != null) _eventHoldLabel.text = "ПОНЯТНО";
+            if (_eventHoldLabel != null) _eventHoldLabel.text = Loc.T("ПОНЯТНО");
             if (_eventHoldFill != null) _eventHoldFill.style.width = Length.Percent(0f);
         }
 
@@ -1923,18 +2119,86 @@ namespace Gossnab
             line.style.marginBottom = 10;
             window.Add(line);
 
+            var body = new VisualElement();
+            body.style.flexDirection = FlexDirection.Row;
+            body.style.flexGrow = 1;
+            body.style.minHeight = 0;
+            window.Add(body);
+
+            var listColumn = new VisualElement();
+            listColumn.style.flexGrow = 1;
+            listColumn.style.flexShrink = 1;
+            listColumn.style.flexBasis = 0f;
+            listColumn.style.minWidth = 0;
+            listColumn.style.marginRight = 18;
+            body.Add(listColumn);
+
             var shopScroll = new ScrollView(ScrollViewMode.Vertical);
             shopScroll.style.flexGrow = 1;
             shopScroll.style.maxHeight = 650;
             shopScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
             shopScroll.verticalScrollerVisibility = ScrollerVisibility.Auto;
-            window.Add(shopScroll);
+            StyleScrollbars(shopScroll);
+            listColumn.Add(shopScroll);
 
             _shopGrid = new VisualElement();
             _shopGrid.style.flexDirection = FlexDirection.Row;
             _shopGrid.style.flexWrap = Wrap.Wrap;
-            _shopGrid.style.justifyContent = Justify.SpaceBetween;
+            _shopGrid.style.justifyContent = Justify.SpaceEvenly;
             shopScroll.Add(_shopGrid);
+
+            _shopDetailPanel = Panel(new Color(0.045f, 0.065f, 0.085f, 0.98f), 12);
+            _shopDetailPanel.style.width = 620;
+            _shopDetailPanel.style.flexShrink = 0f;
+            _shopDetailPanel.style.maxHeight = 650;
+            _shopDetailPanel.style.paddingLeft = 18;
+            _shopDetailPanel.style.paddingRight = 18;
+            _shopDetailPanel.style.paddingTop = 16;
+            _shopDetailPanel.style.paddingBottom = 14;
+            _shopDetailPanel.style.borderTopWidth = 2;
+            _shopDetailPanel.style.borderTopColor = Accent;
+            body.Add(_shopDetailPanel);
+
+            var detailScroll = new ScrollView(ScrollViewMode.Vertical);
+            detailScroll.style.flexGrow = 1;
+            detailScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            StyleScrollbars(detailScroll);
+            _shopDetailPanel.Add(detailScroll);
+
+            var detailContent = new VisualElement();
+            detailScroll.Add(detailContent);
+
+            _shopDetailIcon = new VisualElement();
+            _shopDetailIcon.style.alignItems = Align.Center;
+            _shopDetailIcon.style.marginBottom = 10;
+            detailContent.Add(_shopDetailIcon);
+
+            _shopDetailImage = new Image();
+            _shopDetailImage.style.width = Length.Percent(100f);
+            _shopDetailImage.style.height = 330;
+            _shopDetailImage.style.marginBottom = 12;
+            _shopDetailImage.scaleMode = ScaleMode.ScaleToFit;
+            _shopDetailImage.style.display = DisplayStyle.None;
+            detailContent.Add(_shopDetailImage);
+
+            _shopDetailTitle = Label("", 27, TextMain, true);
+            _shopDetailTitle.style.whiteSpace = WhiteSpace.Normal;
+            detailContent.Add(_shopDetailTitle);
+
+            _shopDetailPrice = Label("", 16, Success, true);
+            _shopDetailPrice.style.marginTop = 4;
+            detailContent.Add(_shopDetailPrice);
+
+            _shopDetailBody = Label("", 15, TextDim);
+            _shopDetailBody.style.whiteSpace = WhiteSpace.Normal;
+            _shopDetailBody.style.marginTop = 8;
+            detailContent.Add(_shopDetailBody);
+
+            _shopDetailIcons = new VisualElement();
+            _shopDetailIcons.style.flexDirection = FlexDirection.Row;
+            _shopDetailIcons.style.flexWrap = Wrap.Wrap;
+            _shopDetailIcons.style.marginTop = 12;
+            detailContent.Add(_shopDetailIcons);
 
             _shopNotice = Label("", 13, Success, true);
             _shopNotice.style.marginTop = 4;
@@ -2185,8 +2449,13 @@ namespace Gossnab
             Texture2D image, string iconKey, Action onClose)
         {
             _eventOpen = true;
-            _eventTitle.text = title;
-            _eventBody.text = body;
+            _eventTitle.text = Loc.T(title);
+            _eventBody.text = Loc.T(body);
+            if (_eventMentionedIcons != null)
+            {
+                _eventMentionedIcons.Clear();
+                AddMentionedIcons(_eventMentionedIcons, title + " " + body, 34, accent);
+            }
             _eventAccent.style.backgroundColor = accent;
             _eventOnClose = onClose;
             _eventHolding = false;
@@ -2216,6 +2485,12 @@ namespace Gossnab
         {
             if (string.IsNullOrEmpty(key)) return null;
             return Resources.Load<Texture2D>("Tutorials/" + key);
+        }
+
+        private static Texture2D LoadShopScreenshot(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return null;
+            return Resources.Load<Texture2D>("ShopScreenshots/" + itemId);
         }
 
         public void CloseEvent()
@@ -2258,13 +2533,13 @@ namespace Gossnab
             _eventOverlay.style.display = DisplayStyle.None;
             _introOverlay.style.display = DisplayStyle.None;
 
-            _endTitle.text = title;
-            _endBody.text = body;
+            _endTitle.text = Loc.T(title);
+            _endBody.text = Loc.T(body);
             _endAccent.style.backgroundColor = win ? Success : Danger;
             _endTitle.style.color = win ? new Color(0.75f, 1f, 0.82f) : TextMain;
-            _endStats.text = "ОТПРАВЛЕНО: " + _game.Delivered + " / " + _game.TargetDeliveries +
-                             "     ОШИБКИ: " + _game.Errors + " / " + _game.MaxErrors +
-                             "     ЗАРПЛАТА: " + GossnabText.Money(_game.Money);
+            _endStats.text = Loc.T("ОТПРАВЛЕНО: ") + _game.Delivered + " / " + _game.TargetDeliveries +
+                             Loc.T("     ОШИБКИ: ") + _game.Errors + " / " + _game.MaxErrors +
+                             Loc.T("     ЗАРПЛАТА: ") + GossnabText.Money(_game.Money);
             _endOverlay.style.display = DisplayStyle.Flex;
             SetHudVisible(false);
         }
@@ -2279,7 +2554,9 @@ namespace Gossnab
             }
 
             string key = "";
+            string key2 = "";
             string body = text;
+            string body2 = "";
             if (text.Length > 2 && text[0] == '[')
             {
                 int close = text.IndexOf(']');
@@ -2290,9 +2567,30 @@ namespace Gossnab
                 }
             }
 
+            int secondOpen = body.IndexOf('[');
+            if (secondOpen >= 0)
+            {
+                int secondClose = body.IndexOf(']', secondOpen + 1);
+                if (secondClose > secondOpen + 1)
+                {
+                    key2 = body.Substring(secondOpen + 1, secondClose - secondOpen - 1);
+                    body2 = body.Substring(secondClose + 1).Trim();
+                    body = body.Substring(0, secondOpen).Trim();
+                }
+            }
+
             _promptKeyPanel.style.display = string.IsNullOrEmpty(key) ? DisplayStyle.None : DisplayStyle.Flex;
-            if (!string.IsNullOrEmpty(key)) _promptKey.text = key;
-            _promptLabel.text = body;
+            if (!string.IsNullOrEmpty(key)) _promptKey.text = Loc.T(key);
+            _promptLabel.text = Loc.T(body);
+
+            bool hasSecond = !string.IsNullOrEmpty(key2);
+            _promptKey2Panel.style.display = hasSecond ? DisplayStyle.Flex : DisplayStyle.None;
+            _promptLabel2.style.display = hasSecond ? DisplayStyle.Flex : DisplayStyle.None;
+            if (hasSecond)
+            {
+                _promptKey2.text = Loc.T(key2);
+                _promptLabel2.text = Loc.T(body2);
+            }
             _promptPanel.style.display = DisplayStyle.Flex;
         }
 
@@ -2310,6 +2608,7 @@ namespace Gossnab
         public void ShowHint(string text, float seconds)
         {
             if (_hintLabel == null) return;
+            text = Loc.T(text);
             _hintLabel.text = text;
             _hintPanel.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex;
             _hintHideAt = seconds > 0f ? Time.unscaledTime + seconds : 0f;
@@ -2323,7 +2622,7 @@ namespace Gossnab
         public void ShowToast(string text, Color color, float seconds)
         {
             if (_toastLabel == null) return;
-            _toastLabel.text = text;
+            _toastLabel.text = Loc.T(text);
             _toastLabel.style.color = color;
             _toastColor = color;
             _toastPanel.style.display = DisplayStyle.Flex;
@@ -2331,7 +2630,7 @@ namespace Gossnab
 
             if (_shopNotice != null && _shopOpen)
             {
-                _shopNotice.text = text;
+                _shopNotice.text = Loc.T(text);
                 _shopNotice.style.color = color;
             }
         }
@@ -2359,7 +2658,7 @@ namespace Gossnab
             if (kb != null && !IsBlocking && _game.Started && !_game.IsGameOver &&
                 (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed) &&
                 (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) &&
-                kb.dKey.wasPressedThisFrame)
+                kb.eKey.wasPressedThisFrame)
             {
                 OpenDebug();
                 return;
@@ -2580,14 +2879,20 @@ namespace Gossnab
                     ? new Color(1f, 0.78f, 0.35f)
                     : new Color(1f, 0.42f, 0.38f);
             }
+            if (_rateLabel != null)
+            {
+                float rate = _game.DeliveriesPerMinute;
+                _rateLabel.text = rate.ToString("0.0") + Loc.T(" / мин");
+                _rateLabel.style.color = rate >= 2f ? Success : new Color(1f, 0.7f, 0.3f);
+            }
             if (_cameraWarning != null)
             {
                 _cameraWarning.style.display = _game.CamerasActive ? DisplayStyle.Flex : DisplayStyle.None;
                 if (_game.CamerasActive)
                 {
-                    _cameraWarning.text = "КАМЕРЫ: −" +
+                    _cameraWarning.text = Loc.T("КАМЕРЫ: −") +
                                           Mathf.RoundToInt(_game.IdlePenaltyPerSecond) +
-                                          " ₽/С ЗА ПРОСТОЙ";
+                                          Loc.T(" ₽/С ЗА ПРОСТОЙ");
                 }
             }
 
@@ -2603,7 +2908,7 @@ namespace Gossnab
             _moneyLabel.text = GossnabText.Money(_game.Money);
             _moneyLabel.style.color = _game.Money < 0 ? Danger : new Color(0.5f, 1f, 0.65f);
             _deliveredLabel.text = _game.Delivered + " / " + _game.TargetDeliveries;
-            _pillsLabel.text = _game.Pills > 0 ? "ТАБЛЕТКИ: " + _game.Pills + "   [H]" : "";
+            _pillsLabel.text = _game.Pills > 0 ? Loc.T("ТАБЛЕТКИ: ") + _game.Pills + "   [H]" : "";
             _ladderRow.style.display = _game.HasLadder && !_game.IsLadderDeployed
                 ? DisplayStyle.Flex
                 : DisplayStyle.None;
@@ -2628,7 +2933,9 @@ namespace Gossnab
             Order timerOrder = _game.PremiumOrder ?? _game.NormalOrder;
             if (timerOrder != null)
             {
-                _timerCaption.text = _game.PremiumOrder != null ? "ПРЕМИУМ-ТАЙМЕР" : "ТАЙМЕР ЗАКАЗА";
+                _timerCaption.text = _game.PremiumOrder != null
+                    ? Loc.T("ПРЕМИУМ-ТАЙМЕР")
+                    : Loc.T("ТАЙМЕР ЗАКАЗА");
                 _timerLabel.text = GossnabText.Time(timerOrder.TimeLeft);
                 _timerFill.style.width = Length.Percent(timerOrder.Progress01 * 100f);
                 Color timerColor = timerOrder.Progress01 > 0.35f ? Accent :
@@ -2642,7 +2949,7 @@ namespace Gossnab
             }
             else
             {
-                _timerCaption.text = "ТАЙМЕР ЗАКАЗА";
+                _timerCaption.text = Loc.T("ТАЙМЕР ЗАКАЗА");
                 _timerLabel.text = "--:--";
                 _timerLabel.style.color = TextDim;
                 _timerFill.style.width = Length.Percent(0f);
@@ -2681,12 +2988,13 @@ namespace Gossnab
             if (p == null) return;
             _orderHeaderNumber.text = "#" + p.Info.Number;
             _orderRack.text = p.Info.RackCode;
-            _orderInfo.text = p.Info.SectionName + "\n" + p.Info.Weight.ToString("0") + " кг · " + p.Info.Content;
+            _orderInfo.text = p.Info.SectionName + "\n" + p.Info.Weight.ToString("0") +
+                              " " + Loc.T("кг") + " · " + Loc.T(p.Info.Content);
             _orderTrait.text = "● " + p.Info.TraitNameFull + "   ·   " + GossnabText.Time(order.TimeLeft);
             _orderTrait.style.color = p.Info.TraitColor;
             if (_orderReward != null)
             {
-                _orderReward.text = "К ОПЛАТЕ: " + GossnabText.Money(_game.EstimateReward(order));
+                _orderReward.text = Loc.T("К ОПЛАТЕ: ") + GossnabText.Money(_game.EstimateReward(order));
             }
 
             if (_shownOrderPackage != p)
@@ -2706,34 +3014,36 @@ namespace Gossnab
         private void UpdatePvzCard()
         {
             if (_pvzCard == null) return;
-            _pvzCard.style.display = _game.PvzActive ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!_game.PvzActive) return;
-
             var order = _game.PvzOrder;
-            if (order == null || order.Target == null)
-            {
-                _pvzTime.text = "--:--";
-                _pvzInfo.text = "ЖДЁМ КЛИЕНТА";
-                _pvzReward.text = "";
-                return;
-            }
+            bool hasOrder = _game.PvzActive && order != null && order.Target != null;
+            _pvzCard.style.display = hasOrder ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!hasOrder) return;
 
             var p = order.Target;
             _pvzTime.text = GossnabText.Time(order.TimeLeft);
-            _pvzInfo.text = (order.IsPremium ? "ПРЕМИУМ-КЛИЕНТ · " : "") +
+            _pvzInfo.text = (order.IsPremium ? Loc.T("ПРЕМИУМ-КЛИЕНТ · ") : "") +
                             "#" + p.Info.Number + " · " + p.Info.RackCode;
-            _pvzReward.text = "К ОПЛАТЕ: " + GossnabText.Money(_game.EstimateReward(order));
+            _pvzReward.text = Loc.T("К ОПЛАТЕ: ") + GossnabText.Money(_game.EstimateReward(order));
+            if (_pvzPremiumBadge != null)
+            {
+                _pvzPremiumBadge.style.display = order.IsPremium
+                    ? DisplayStyle.Flex
+                    : DisplayStyle.None;
+            }
+            _pvzCard.style.borderTopColor = order.IsPremium
+                ? Gold
+                : new Color(0.4f, 1f, 0.8f);
         }
 
         private void UpdatePremiumCard(Order order)
         {            var p = order.Target;
             if (p == null) return;
             _premiumNumber.text = "#" + p.Info.Number;
-            _premiumRack.text = "· " + p.Info.RackCode + " · " + p.Info.Weight.ToString("0") + " кг";
+            _premiumRack.text = "· " + p.Info.RackCode + " · " + p.Info.Weight.ToString("0") + " " + Loc.T("кг");
             _premiumTime.text = GossnabText.Time(order.TimeLeft);
             if (_premiumReward != null)
             {
-                _premiumReward.text = "К ОПЛАТЕ: " + GossnabText.Money(_game.EstimateReward(order));
+                _premiumReward.text = Loc.T("К ОПЛАТЕ: ") + GossnabText.Money(_game.EstimateReward(order));
             }
             if (_shownPremiumPackage != p)
             {
@@ -2747,15 +3057,19 @@ namespace Gossnab
         private void BuildShopContent()
         {
             _shopGrid.Clear();
+            _shopCards.Clear();
             BuildShopDisplayList();
             string currentCategory = null;
+            int categoryCount = 0;
             for (int i = 0; i < _shopDisplayItems.Count; i++)
             {
                 var item = _shopDisplayItems[i];
                 string category = ShopCategory(item.Id);
                 if (category != currentCategory)
                 {
+                    if (currentCategory != null && categoryCount % 2 != 0) AddShopPlaceholder();
                     currentCategory = category;
+                    categoryCount = 0;
                     var heading = Label(category, 15, TextMain, true);
                     heading.style.width = Length.Percent(100f);
                     heading.style.marginTop = i == 0 ? 0 : 10;
@@ -2765,52 +3079,53 @@ namespace Gossnab
                 bool owned = item.OneTime && _game.IsOwned(item.Id);
                 int price = _game.GetPrice(item);
                 bool canBuy = !owned && _game.Money >= price;
-                string stateText = owned ? "КУПЛЕНО" : "КУПИТЬ  " + GossnabText.Money(price);
-                if (item.Id == "pills" && _game.Pills > 0) stateText = "КУПИТЬ  " + GossnabText.Money(price);
+                string stateText = owned ? "КУПЛЕНО" : "КУПИТЬ";
 
                 var card = Panel(new Color(0.06f, 0.085f, 0.11f, 0.98f), 10);
-                card.style.width = Length.Percent(49f);
-                card.style.height = 128;
+                card.style.width = Length.Percent(44.5f);
+                card.style.height = 112;
                 card.style.marginBottom = 6;
-                card.style.paddingLeft = 12;
-                card.style.paddingRight = 12;
-                card.style.paddingTop = 9;
+                card.style.paddingLeft = 9;
+                card.style.paddingRight = 9;
+                card.style.paddingTop = 8;
                 card.style.paddingBottom = 8;
                 card.style.borderLeftWidth = 3;
                 card.style.borderLeftColor = item.Accent;
-                card.style.flexDirection = FlexDirection.Row;
+                card.style.flexDirection = FlexDirection.Column;
                 _shopGrid.Add(card);
 
-                var icon = MakeIconBadge(IconFactory.ShopKey(item.Id), 64, item.Accent);
-                icon.style.marginRight = 12;
+                var topRow = new VisualElement();
+                topRow.style.flexDirection = FlexDirection.Row;
+                topRow.style.flexGrow = 1;
+                topRow.style.minHeight = 0;
+                card.Add(topRow);
+
+                var icon = MakeIconBadge(IconFactory.ShopKey(item.Id), 44, item.Accent);
+                icon.style.marginRight = 8;
                 icon.style.flexShrink = 0;
-                card.Add(icon);
+                topRow.Add(icon);
 
-                var content = new VisualElement();
-                content.style.flexGrow = 1;
-                card.Add(content);
+                var nameColumn = new VisualElement();
+                nameColumn.style.flexGrow = 1;
+                nameColumn.style.minWidth = 0;
+                topRow.Add(nameColumn);
 
-                var nameRow = new VisualElement();
-                nameRow.style.flexDirection = FlexDirection.Row;
-                nameRow.style.justifyContent = Justify.SpaceBetween;
-                nameRow.style.alignItems = Align.Center;
-                content.Add(nameRow);
-                nameRow.Add(Label(item.Name, 20, TextMain, true));
+                var nameLabel = Label(item.Name, 16, TextMain, true);
+                nameLabel.style.whiteSpace = WhiteSpace.Normal;
+                nameColumn.Add(nameLabel);
+
+                var priceLabel = Label(owned ? "КУПЛЕНО" : GossnabText.Money(price), 13,
+                    owned ? TextDim : item.Accent, true);
+                nameColumn.Add(priceLabel);
 
                 if (item.Id == "pills")
                 {
-                    var count = Label("x" + _game.Pills, 14, item.Accent, true);
-                    nameRow.Add(count);
+                    var count = Label("в запасе: x" + _game.Pills, 11, item.Accent, true);
+                    nameColumn.Add(count);
                 }
 
-                string description = item.Description;
-                var desc = Label(description, 12, TextDim);
-                desc.style.whiteSpace = WhiteSpace.Normal;
-                desc.style.marginTop = 1;
-                desc.style.marginBottom = 1;
-                content.Add(desc);
-
-                var buy = MakeButton(stateText, new Color(0.05f, 0.24f, 0.36f), canBuy ? item.Accent : new Color(0.15f, 0.18f, 0.2f),
+                var buy = MakeButton(stateText, new Color(0.05f, 0.24f, 0.36f),
+                    canBuy ? item.Accent : new Color(0.15f, 0.18f, 0.2f),
                     () =>
                     {
                         if (!_game.PurchaseItem(item.Id)) return;
@@ -2819,20 +3134,109 @@ namespace Gossnab
                             CloseShop();
                             return;
                         }
+                        _shopSelectedId = item.Id;
                         _shopMoney.text = GossnabText.Money(_game.Money);
                         BuildShopContent();
                     });
-                buy.style.height = 31;
-                buy.style.alignSelf = Align.FlexStart;
-                buy.style.minWidth = 140;
-                buy.style.marginTop = 0;
+                buy.style.height = 28;
+                buy.style.marginTop = 6;
                 if (owned || !canBuy)
                 {
                     buy.OnClick = null;
                     buy.style.opacity = 0.55f;
                 }
-                content.Add(buy);
+                card.Add(buy);
 
+                _shopCards[item.Id] = card;
+                string selectedId = item.Id;
+                card.RegisterCallback<PointerEnterEvent>(evt =>
+                {
+                    _shopSelectedId = selectedId;
+                    ShowShopDetails(_game.FindShopItem(selectedId));
+                });
+                card.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    _shopSelectedId = selectedId;
+                    ShowShopDetails(_game.FindShopItem(selectedId));
+                });
+                categoryCount++;
+            }
+
+            if (currentCategory != null && categoryCount % 2 != 0) AddShopPlaceholder();
+
+            if (string.IsNullOrEmpty(_shopSelectedId) || _game.FindShopItem(_shopSelectedId) == null)
+            {
+                _shopSelectedId = _shopDisplayItems.Count > 0 ? _shopDisplayItems[0].Id : null;
+            }
+            ShowShopDetails(_shopSelectedId == null ? null : _game.FindShopItem(_shopSelectedId));
+        }
+
+        private void AddShopPlaceholder()
+        {
+            var placeholder = new VisualElement();
+            placeholder.style.width = Length.Percent(44.5f);
+            placeholder.style.height = 112;
+            placeholder.style.marginBottom = 6;
+            placeholder.style.visibility = Visibility.Hidden;
+            placeholder.pickingMode = PickingMode.Ignore;
+            _shopGrid.Add(placeholder);
+        }
+
+        private void ShowShopDetails(ShopItemDef item)
+        {
+            if (item == null || _shopDetailPanel == null) return;
+            string title;
+            string body;
+            string imageKey;
+            string iconKey;
+            Color accent;
+            if (!_game.GetShopDetails(item.Id, out title, out body, out imageKey, out iconKey, out accent))
+            {
+                title = item.Name;
+                body = item.Description;
+                imageKey = "";
+                iconKey = IconFactory.ShopKey(item.Id);
+                accent = item.Accent;
+            }
+            bool owned = item.OneTime && _game.IsOwned(item.Id);
+            int price = _game.GetPrice(item);
+            _shopDetailTitle.text = Loc.T(title);
+            _shopDetailPrice.text = owned ? Loc.T("УЖЕ КУПЛЕНО") : GossnabText.Money(price);
+            _shopDetailPrice.style.color = owned ? TextDim : Success;
+            _shopDetailBody.text = Loc.T(body);
+
+            var image = LoadShopScreenshot(item.Id);
+            _shopDetailIcon.Clear();
+            _shopDetailIcon.style.display = image != null ? DisplayStyle.None : DisplayStyle.Flex;
+            if (image == null)
+            {
+                var bigIcon = MakeIconBadge(IconFactory.ShopKey(item.Id), 86, item.Accent);
+                _shopDetailIcon.Add(bigIcon);
+            }
+
+            _shopDetailImage.image = image;
+            _shopDetailImage.style.display = image != null ? DisplayStyle.Flex : DisplayStyle.None;
+
+            _shopDetailIcons.Clear();
+            AddMentionedIcons(_shopDetailIcons, title + " " + body + " " + item.Description, 34, accent);
+            HighlightShopCard(item.Id);
+        }
+
+        private void HighlightShopCard(string id)
+        {
+            foreach (var pair in _shopCards)
+            {
+                bool selected = pair.Key == id;
+                pair.Value.style.backgroundColor = selected
+                    ? new Color(0.11f, 0.16f, 0.22f, 1f)
+                    : new Color(0.06f, 0.085f, 0.11f, 0.98f);
+                pair.Value.style.borderLeftWidth = selected ? 5 : 3;
+                pair.Value.style.borderTopWidth = selected ? 1 : 0;
+                pair.Value.style.borderBottomWidth = selected ? 1 : 0;
+                pair.Value.style.borderRightWidth = selected ? 1 : 0;
+                pair.Value.style.borderTopColor = AccentSoft;
+                pair.Value.style.borderBottomColor = AccentSoft;
+                pair.Value.style.borderRightColor = AccentSoft;
             }
         }
 
@@ -2841,7 +3245,7 @@ namespace Gossnab
             _shopDisplayItems.Clear();
             string[] order =
             {
-                "rohlja", "sneakers", "hazmat", "ladder", "vest", "cap", "detector", "phone",
+                "rohlja", "sneakers", "hazmat", "ladder", "vest", "cap", "detector", "phone", "tablet",
                 "forklift", "forklift_upgrade", "scanner", "autoscanner",
                 "koly_upgrade",
                 "pills", "energy", "treatment",
@@ -2907,6 +3311,7 @@ namespace Gossnab
                 if (_game.IsGameOver) CloseShop();
                 else
                 {
+                    _shopSelectedId = item.Id;
                     _shopMoney.text = GossnabText.Money(_game.Money);
                     BuildShopContent();
                 }
@@ -3069,6 +3474,7 @@ namespace Gossnab
             scroll.style.flexGrow = 1;
             scroll.style.width = Length.Percent(100f);
             scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            StyleScrollbars(scroll);
             _journalBody.Add(scroll);
 
             var spread = new VisualElement();
@@ -3101,89 +3507,78 @@ namespace Gossnab
             spread.Add(rightPage);
 
             var content = leftPage;
-            content.Add(Label("СТРАНИЦА 1", 11, PaperMuted, true));
-                content.Add(Label("ЗНАЧКИ", 24, PaperInk, true));
-                var intro = Label("Расшифровка значков на бирке и в карточке товара.",
-                    12, PaperMuted);
-                intro.style.whiteSpace = WhiteSpace.Normal;
-                intro.style.marginBottom = 10;
-                content.Add(intro);
+            content.Add(Label("СТРАНИЦА 1", 12, PaperMuted, true));
+            content.Add(Label("ЗНАЧКИ", 26, PaperInk, true));
+            var intro = Label("Что означает каждый значок на бирке и в карточке заказа.",
+                13, PaperMuted);
+            intro.style.whiteSpace = WhiteSpace.Normal;
+            intro.style.marginBottom = 8;
+            content.Add(intro);
 
-                AddLegendRow(content, IconFactory.SectionKey(PackageSection.Oversized), new Color(0.8f, 0.5f, 0.12f),
-                    "Крупногабаритный груз.");
-                AddLegendRow(content, IconFactory.SectionKey(PackageSection.Medium), new Color(0.2f, 0.62f, 0.28f),
-                    "Средний груз.");
-                AddLegendRow(content, IconFactory.SectionKey(PackageSection.Small), new Color(0.15f, 0.48f, 0.8f),
-                    "Малый груз.");
-                AddLegendRow(content, IconFactory.SectionKey(PackageSection.Premium), new Color(0.65f, 0.48f, 0.1f),
-                    "Премиум-зона и премиум-клиент ПВЗ.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Heavy), new Color(0.8f, 0.48f, 0.1f),
-                    "Тяжёлый. Медленнее идти, 5% шанс травмы за секунду. Нужна рохля, погрузчик или Коля.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Valuable), new Color(0.2f, 0.7f, 0.6f),
-                    "Ценный. В мусоре даёт больше денег, чем обычный.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Glass), new Color(0.1f, 0.5f, 0.72f),
-                    "Стекло. Бьётся от удара или броска.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Fragile), new Color(0.68f, 0.48f, 0.12f),
-                    "Хрупкий. Мнётся при падении, оплата снижается.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Radioactive), new Color(0.28f, 0.56f, 0.12f),
-                    "Радиоактивный. Без ХБЗ отнимает здоровье при переноске.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
-                    "Опасный. На ленте и в ПВЗ может привести к увольнению, при успехе платят x4.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Premium), new Color(0.65f, 0.48f, 0.1f),
-                    "Премиум. Срочный заказ с отдельным таймером.");
+            AddGuideEntry(content, IconFactory.SectionKey(PackageSection.Oversized), new Color(0.8f, 0.5f, 0.12f),
+                "Крупногабаритный", "Большая и тяжёлая. Везти рохлей или погрузчиком.");
+            AddGuideEntry(content, IconFactory.SectionKey(PackageSection.Medium), new Color(0.2f, 0.62f, 0.28f),
+                "Средний", "Обычная коробка. Нести руками, но вес замедляет.");
+            AddGuideEntry(content, IconFactory.SectionKey(PackageSection.Small), new Color(0.15f, 0.48f, 0.8f),
+                "Малый", "Лёгкая коробка. Самая быстрая переноска.");
+            AddGuideEntry(content, IconFactory.SectionKey(PackageSection.Premium), new Color(0.65f, 0.48f, 0.1f),
+                "Премиум", "Срочный заказ или премиум-клиент ПВЗ. Отдельный таймер.");
+            AddGuideEntry(content, IconFactory.TraitKey(CargoTrait.Heavy), new Color(0.8f, 0.48f, 0.1f),
+                "Тяжёлый", "Скорость ниже, есть риск травмы. Лучше везти техникой.");
+            AddGuideEntry(content, IconFactory.TraitKey(CargoTrait.Valuable), new Color(0.2f, 0.7f, 0.6f),
+                "Ценный", "В мусоре даёт больше денег. Есть риск штрафа.");
+            AddGuideEntry(content, IconFactory.TraitKey(CargoTrait.Glass), new Color(0.1f, 0.5f, 0.72f),
+                "Стекло", "Разбивается от удара или падения.");
+            AddGuideEntry(content, IconFactory.TraitKey(CargoTrait.Fragile), new Color(0.68f, 0.48f, 0.12f),
+                "Хрупкий", "Мнётся при падении, оплата снижается.");
+            AddGuideEntry(content, IconFactory.TraitKey(CargoTrait.Radioactive), new Color(0.28f, 0.56f, 0.12f),
+                "Радиоактивный", "Без ХБЗ отнимает здоровье при переноске.");
+            AddGuideEntry(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
+                "Контрабанда", "Риск увольнения. Если пронесёт — оплата x4.");
 
             content = rightPage;
-            content.Add(Label("СТРАНИЦА 2", 11, PaperMuted, true));
-                content.Add(Label("УСЛУГИ", 24, PaperInk, true));
-                var servicesIntro = Label("Что можно купить и как это помогает в смене.", 12, PaperMuted);
-                servicesIntro.style.marginBottom = 10;
-                content.Add(servicesIntro);
+            content.Add(Label("СТРАНИЦА 2", 12, PaperMuted, true));
+            content.Add(Label("РИСКИ И ПРАВИЛА", 26, PaperInk, true));
 
-                AddLegendRow(content, IconFactory.ShopKey("colleague"), new Color(0.7f, 0.6f, 1f),
-                    "Коля: " + GossnabText.Money(_game.ColleaguePrice) + ". " +
-                    (_game.KolyFired ? "Уволен до конца смены." : _game.KolyAcceptsAnyGoods
-                        ? "Берёт любой заказ."
-                        : "Только тяжёлый и крупногабаритный груз."));
-                AddLegendRow(content, IconFactory.ShopKey("forklift"), new Color(1f, 0.72f, 0.2f),
-                    "Погрузчик: " + _game.ForkliftPrice + " ₽. Любой груз без затрат стамины.");
-                AddLegendRow(content, IconFactory.ShopKey("forklift_upgrade"), new Color(1f, 0.55f, 0.22f),
-                    "Улучшение погрузчика: 3500 ₽. Скорость выше бега.");
-                AddLegendRow(content, IconFactory.ShopKey("koly_upgrade"), new Color(0.8f, 0.7f, 1f),
-                    "Апгрейд Коли: 400 ₽. Любые заказы, цена помощи вдвое ниже.");
-                AddLegendRow(content, IconFactory.ShopKey("journal"), new Color(0.75f, 0.65f, 0.4f),
-                    "Журнал смены: 700 ₽. Открывается на TAB.");
-
-                content.Add(Label("ТАЙМЕРЫ", 24, PaperInk, true));
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Premium), new Color(0.65f, 0.48f, 0.1f),
-                    "Обычный заказ: " + Mathf.RoundToInt(_game.NormalOrderBase * _game.OrderTimeScale) +
-                    " сек. Премиум: " + Mathf.RoundToInt(_game.PremiumOrderBase * _game.OrderTimeScale) + " сек.");
-                AddLegendRow(content, IconFactory.SectionKey(PackageSection.Medium), new Color(0.2f, 0.62f, 0.28f),
-                    "Каждую треть смены таймеры уменьшаются на 10%. На хардкоре после 90-й — ещё на 15%.");
-                AddLegendRow(content, IconFactory.ShopKey("phone"), new Color(0.45f, 0.9f, 0.85f),
-                    "Телефон добавляет 30% времени на премиум-заказ.");
-
-                content.Add(Label("РИСКИ", 24, PaperInk, true));
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
-                    "Контрабанда на ленте: " + Mathf.RoundToInt(_game.EffectiveContrabandRisk * 100f) + "%.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Valuable), new Color(0.2f, 0.7f, 0.6f),
-                    "Кража ценного: " + Mathf.RoundToInt(_game.ValuableTheftChance * 100f) +
-                    "%, обычного: " + Mathf.RoundToInt(_game.RegularTheftChance * 100f) + "%. Риск растёт с каждой кражей.");
-                AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Heavy), new Color(0.8f, 0.48f, 0.1f),
-                    "Травма спины: 5% за секунду, урон " + Mathf.RoundToInt(_game.HeavyInjuryDamage) + " HP.");
-                AddLegendRow(content, IconFactory.ShopKey("pills"), new Color(0.9f, 0.4f, 0.45f),
-                    "Ошибки: " + _game.Errors + " / " + _game.MaxErrors + ". Штрафы: ×" +
-                    _game.FineMultiplier.ToString("0.00") + ".");
-
-                if (_game.PvzActive)
-                {
-                    content.Add(Label("ПВЗ", 24, PaperInk, true));
-                    AddLegendRow(content, IconFactory.ShopKey("pvz_camera"), new Color(0.45f, 0.85f, 1f),
-                        "ПВЗ: клиенты приходят за заказами. Таймер 1:30, оплата отдельно.");
-                    AddLegendRow(content, IconFactory.ShopKey("pvz_fitting"), new Color(0.85f, 0.7f, 1f),
-                        "Камера ПВЗ: +20% времени. Примерочные: +10 секунд между клиентами.");
-                    AddLegendRow(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
-                        "Контрабанда в ПВЗ может привести к увольнению.");
-                }
+            AddGuideEntry(content, IconFactory.TraitKey(CargoTrait.Contraband), PaperRed,
+                "Контрабанда на ленте",
+                Loc.T("Риск ") + Mathf.RoundToInt(_game.EffectiveContrabandRisk * 100f) + "%" +
+                (_game.HasDetector ? Loc.T(" (детектор ослабил его)") : "") +
+                Loc.T(". После каждой удачной попытки риск растёт. Поймают — уволят."));
+            AddGuideEntry(content, IconFactory.TraitKey(CargoTrait.Valuable), new Color(0.2f, 0.7f, 0.6f),
+                "Кража из мусора",
+                Loc.T("Ценный груз: ") + Mathf.RoundToInt(_game.ValuableTheftChance * 100f) +
+                Loc.T("%, обычный: ") + Mathf.RoundToInt(_game.RegularTheftChance * 100f) +
+                Loc.T("%. Каждая кража повышает шанс штрафа."));
+            AddGuideEntry(content, IconFactory.TraitKey(CargoTrait.Heavy), new Color(0.8f, 0.48f, 0.1f),
+                "Травма спины",
+                Loc.T("5% каждую секунду переноски. Урон ") + Mathf.RoundToInt(_game.HeavyInjuryDamage) +
+                Loc.T(" HP. Рохля, погрузчик и Коля защищают."));
+            AddGuideEntry(content, IconFactory.TraitKey(CargoTrait.Premium), new Color(0.65f, 0.48f, 0.1f),
+                "Премиум",
+                Loc.T("Основной таймер не останавливается. За помятый премиум — жалоба начальника и двойной штраф."));
+            AddGuideEntry(content, IconFactory.SectionKey(PackageSection.Medium), new Color(0.2f, 0.62f, 0.28f),
+                "Таймеры",
+                Loc.T("Каждую треть смены время заказа уменьшается на 10%. На хардкоре после 90-й доставки — ещё на 15%."));
+            if (_game.PvzActive)
+            {
+                AddGuideEntry(content, IconFactory.ShopKey("pvz_camera"), new Color(0.45f, 0.85f, 1f),
+                    "ПВЗ",
+                    Loc.T("Таймер 1:30. Камера +20%, примерочные +10 секунд. Контрабанда в ПВЗ — риск увольнения."));
+            }
+            if (_game.CamerasEnabled)
+            {
+                AddGuideEntry(content, "security_camera", new Color(0.75f, 0.85f, 1f),
+                    "Простой",
+                    Loc.T("Через 5 минут при темпе ниже 2 посылок в минуту ставят камеры. Простой: ") +
+                    Mathf.RoundToInt(_game.IdlePenaltyPerSecond) +
+                    Loc.T(" ₽/сек. Темп выше 2 — камеры снимают."));
+            }
+            AddGuideEntry(content, IconFactory.ShopKey("pills"), new Color(0.9f, 0.4f, 0.45f),
+                "Смена",
+                Loc.T("Ошибки: ") + _game.Errors + Loc.T(" из ") + _game.MaxErrors +
+                Loc.T(". Штрафы: ×") + _game.FineMultiplier.ToString("0.00") +
+                Loc.T(". Цель: ") + _game.TargetDeliveries + Loc.T(" доставок."));
         }
 
         private void BuildGuideContent()
@@ -3194,6 +3589,7 @@ namespace Gossnab
             scroll.style.flexGrow = 1;
             scroll.style.width = Length.Percent(100f);
             scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            StyleScrollbars(scroll);
             _journalBody.Add(scroll);
 
             var content = new VisualElement();
@@ -3300,6 +3696,103 @@ namespace Gossnab
             var v = Label(value, 21, color, true);
             v.style.whiteSpace = WhiteSpace.Normal;
             cell.Add(v);
+        }
+
+        private void AddGuideEntry(VisualElement parent, string badge, Color color, string title, string text)
+        {
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            row.style.width = Length.Percent(100f);
+            row.style.marginTop = 4;
+            parent.Add(row);
+
+            var b = MakeIconBadge(badge, 42, color);
+            b.style.marginRight = 12;
+            b.style.flexShrink = 0;
+            row.Add(b);
+
+            var column = new VisualElement();
+            column.style.flexGrow = 1;
+            column.style.minWidth = 0;
+            row.Add(column);
+
+            var t = Label(title, 15, PaperInk, true);
+            t.style.whiteSpace = WhiteSpace.Normal;
+            column.Add(t);
+
+            var d = Label(text, 13, PaperMuted);
+            d.style.whiteSpace = WhiteSpace.Normal;
+            column.Add(d);
+        }
+
+        private void AddMentionedIcons(VisualElement parent, string text, int size, Color accent)
+        {
+            if (parent == null || string.IsNullOrEmpty(text)) return;
+            string t = text.ToLowerInvariant();
+            var keys = new List<string>();
+            AddMention(t, "контрабанд", "trait_contraband", keys);
+            AddMention(t, "радиоактив", "trait_radioactive", keys);
+            AddMention(t, "радиац", "trait_radioactive", keys);
+            AddMention(t, "стекл", "trait_glass", keys);
+            AddMention(t, "хрупк", "trait_fragile", keys);
+            AddMention(t, "тяжёл", "trait_heavy", keys);
+            AddMention(t, "тяжел", "trait_heavy", keys);
+            AddMention(t, "ценн", "trait_valuable", keys);
+            AddMention(t, "премиум", "trait_premium", keys);
+            AddMention(t, "погрузчик", "shop_forklift", keys);
+            AddMention(t, "рохл", "shop_rohlja", keys);
+            AddMention(t, "телефон", "shop_phone", keys);
+            AddMention(t, "планшет", "shop_tablet", keys);
+            AddMention(t, "журнал", "shop_journal", keys);
+            AddMention(t, "пвз", "shop_pvz_camera", keys);
+            AddMention(t, "камер", "shop_pvz_camera", keys);
+            AddMention(t, "сканер", "shop_scanner", keys);
+            AddMention(t, "коля", "shop_colleague", keys);
+            AddMention(t, "таблет", "shop_pills", keys);
+            AddMention(t, "кроссов", "shop_sneakers", keys);
+            AddMention(t, "хбз", "shop_hazmat", keys);
+            AddMention(t, "энергет", "shop_energy", keys);
+            AddMention(t, "лестниц", "shop_ladder", keys);
+            AddMention(t, "кепк", "shop_cap", keys);
+            AddMention(t, "детектор", "shop_detector", keys);
+            AddMention(t, "ветровк", "shop_vest", keys);
+            AddMention(t, "contraband", "trait_contraband", keys);
+            AddMention(t, "radioactive", "trait_radioactive", keys);
+            AddMention(t, "radiation", "trait_radioactive", keys);
+            AddMention(t, "glass", "trait_glass", keys);
+            AddMention(t, "fragile", "trait_fragile", keys);
+            AddMention(t, "heavy", "trait_heavy", keys);
+            AddMention(t, "valuable", "trait_valuable", keys);
+            AddMention(t, "premium", "trait_premium", keys);
+            AddMention(t, "forklift", "shop_forklift", keys);
+            AddMention(t, "pallet truck", "shop_rohlja", keys);
+            AddMention(t, "phone", "shop_phone", keys);
+            AddMention(t, "tablet", "shop_tablet", keys);
+            AddMention(t, "journal", "shop_journal", keys);
+            AddMention(t, "camera", "shop_pvz_camera", keys);
+            AddMention(t, "scanner", "shop_scanner", keys);
+            AddMention(t, "koly", "shop_colleague", keys);
+            AddMention(t, "pills", "shop_pills", keys);
+            AddMention(t, "sneakers", "shop_sneakers", keys);
+            AddMention(t, "hazmat", "shop_hazmat", keys);
+            AddMention(t, "energy", "shop_energy", keys);
+            AddMention(t, "ladder", "shop_ladder", keys);
+            AddMention(t, "cap", "shop_cap", keys);
+            AddMention(t, "detector", "shop_detector", keys);
+            AddMention(t, "windbreaker", "shop_vest", keys);
+            for (int i = 0; i < keys.Count && i < 8; i++)
+            {
+                var badge = MakeIconBadge(keys[i], size, accent);
+                badge.style.marginRight = 8;
+                badge.style.marginBottom = 8;
+                parent.Add(badge);
+            }
+        }
+
+        private static void AddMention(string text, string word, string key, List<string> keys)
+        {
+            if (text.Contains(word) && !keys.Contains(key)) keys.Add(key);
         }
 
         private void AddLegendRow(VisualElement parent, string badge, Color color, string text)
@@ -3418,8 +3911,7 @@ namespace Gossnab
 
         private UiActionButton MakeButton(string text, Color background, Color hover, Action action)
         {
-            var button = new UiActionButton();
-            button.OnClick = () =>
+            var button = new UiActionButton();            button.OnClick = () =>
             {
                 if (_game != null && _game.Audio != null) _game.Audio.PlayUiClick();
                 if (action != null) action();
@@ -3445,6 +3937,20 @@ namespace Gossnab
             label.style.unityTextAlign = TextAnchor.MiddleCenter;
             label.pickingMode = PickingMode.Ignore;
             button.Add(label);
+            return button;
+        }
+
+        private UiActionButton MakeLanguageButton(string text, string flagKey, Action action)
+        {
+            var button = MakeButton(text, new Color(0.06f, 0.09f, 0.12f),
+                new Color(0.28f, 0.44f, 0.58f), action);
+            button.style.flexDirection = FlexDirection.Row;
+            button.style.width = 200;
+            button.style.height = 44;
+            var flag = MakeIconBadge(flagKey, 24, new Color(1f, 1f, 1f));
+            flag.style.marginRight = 10;
+            flag.style.marginBottom = 0;
+            button.Insert(0, flag);
             return button;
         }
 
@@ -3489,6 +3995,34 @@ namespace Gossnab
             element.style.borderBottomRightRadius = radius;
         }
 
+        private void StyleScrollbars(ScrollView scroll)
+        {
+            if (scroll == null) return;
+            StyleScroller(scroll.verticalScroller);
+            StyleScroller(scroll.horizontalScroller);
+        }
+
+        private void StyleScroller(Scroller scroller)
+        {
+            if (scroller == null) return;
+            StyleScrollerElement(scroller, new Color(0.035f, 0.05f, 0.07f, 0.95f),
+                new Color(0.25f, 0.5f, 0.72f, 0.95f));
+        }
+
+        private void StyleScrollerElement(VisualElement element, Color track, Color thumb)
+        {
+            if (element == null) return;
+            bool isThumb = element.name.IndexOf("dragger", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           element.name.IndexOf("thumb", StringComparison.OrdinalIgnoreCase) >= 0;
+            element.style.backgroundColor = isThumb ? thumb : track;
+            element.style.backgroundImage = default(StyleBackground);
+            if (isThumb) Radius(element, 5);
+            foreach (var child in element.Children())
+            {
+                StyleScrollerElement(child, track, thumb);
+            }
+        }
+
         private void FullScreen(VisualElement element)
         {
             element.style.position = Position.Absolute;
@@ -3500,7 +4034,7 @@ namespace Gossnab
 
         private Label Label(string text, int size, Color color, bool bold = false)
         {
-            var label = new Label(text);
+            var label = new Label(Loc.T(text));
             int scaledSize;
             if (size <= 14) scaledSize = Mathf.Max(15, Mathf.RoundToInt(size * 1.4f));
             else if (size <= 28) scaledSize = Mathf.RoundToInt(size * 1.28f);

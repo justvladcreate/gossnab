@@ -161,12 +161,12 @@ namespace Gossnab
             _numberText.verticalOverflow = VerticalWrapMode.Overflow;
 
             _detailText = AddPlaqueText("PLAQUE_DETAILS",
-                Info.RackCode + " · " + Info.Weight.ToString("0") + " кг", 17,
+                Info.RackCode + " · " + Info.Weight.ToString("0") + " " + Loc.T("кг"), 17,
                 new Color(0.26f, 0.28f, 0.3f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(10f, -60f), new Vector2(190f, 25f), TextAnchor.MiddleLeft, FontStyle.Bold);
             _detailText.horizontalOverflow = HorizontalWrapMode.Overflow;
 
-            var contentText = AddPlaqueText("PLAQUE_CONTENT", Info.Content, 15, new Color(0.34f, 0.35f, 0.34f),
+            var contentText = AddPlaqueText("PLAQUE_CONTENT", Loc.T(Info.Content), 15, new Color(0.34f, 0.35f, 0.34f),
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -84f),
                 new Vector2(175f, 42f), TextAnchor.UpperLeft, FontStyle.Normal);
             contentText.horizontalOverflow = HorizontalWrapMode.Wrap;

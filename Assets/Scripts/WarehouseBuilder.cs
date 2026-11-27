@@ -77,8 +77,8 @@ namespace Gossnab
         private static void SetupLighting()
         {
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.19f, 0.22f, 0.27f);
-            RenderSettings.ambientIntensity = 1f;
+            RenderSettings.ambientLight = new Color(0.26f, 0.3f, 0.36f);
+            RenderSettings.ambientIntensity = 1.15f;
             RenderSettings.fog = false;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = 45f;
@@ -92,7 +92,7 @@ namespace Gossnab
             var fill = fillGo.AddComponent<Light>();
             fill.type = LightType.Directional;
             fill.color = new Color(0.55f, 0.68f, 0.88f);
-            fill.intensity = 0.12f;
+            fill.intensity = 0.22f;
             fill.shadows = LightShadows.None;
             fillGo.transform.rotation = Quaternion.Euler(70f, 145f, 0f);
 
@@ -227,10 +227,16 @@ namespace Gossnab
             }
 
             // Big warehouse sign.
-            var signPlate = GetMaterial("sign_plate", new Color(0.025f, 0.035f, 0.05f), 0.25f);
-            MakeBox(parent, "SIGN_BACK", new Vector3(0f, 6.2f, -31.45f), new Vector3(9.5f, 1.55f, 0.18f), signPlate, false);
-            BuildTextPlate(parent, "OZAN  •  СОРТИРОВОЧНЫЙ ЦЕНТР", new Vector3(0f, 6.2f, -31.3f), Quaternion.Euler(0f, 180f, 0f),
-                1.35f, new Color(0.25f, 0.65f, 1f));
+            var signPlate = GetMaterial("sign_plate", new Color(0.04f, 0.09f, 0.18f), 0.2f, 0f, true);
+            signPlate.SetColor("_EmissionColor", new Color(0.02f, 0.08f, 0.22f) * 1.6f);
+            var signAccent = GetMaterial("sign_accent", new Color(0.0f, 0.45f, 0.9f), 0.25f, 0f, true);
+            signAccent.SetColor("_EmissionColor", new Color(0.0f, 0.35f, 0.8f) * 1.2f);
+            MakeBox(parent, "SIGN_BACK", new Vector3(0f, 6.2f, -31.45f), new Vector3(11.5f, 2.1f, 0.18f), signPlate, false);
+            MakeBox(parent, "SIGN_ACCENT", new Vector3(0f, 5.38f, -31.34f), new Vector3(10.9f, 0.08f, 0.04f), signAccent, false);
+            BuildTextPlate(parent, "OZAN", new Vector3(0f, 6.58f, -31.24f), Quaternion.Euler(0f, 180f, 0f),
+                1.55f, Color.white);
+            BuildTextPlate(parent, "СОРТИРОВОЧНЫЙ ЦЕНТР", new Vector3(0f, 5.98f, -31.24f), Quaternion.Euler(0f, 180f, 0f),
+                0.62f, new Color(0.55f, 0.88f, 1f));
         }
 
         private static void BuildConveyor(Transform parent, WarehouseWorld world)
@@ -406,7 +412,7 @@ namespace Gossnab
             {
                 for (int j = -1; j <= 1; j += 2)
                 {
-                    MakeBox(rackRoot, "POST", new Vector3(i * (rackDepth * 0.5f - 0.07f), height * 0.5f, j * (rackWidth * 0.5f - 0.06f)),
+                    MakeBox(rackRoot, "POST", new Vector3(i * (rackDepth * 0.5f + 0.05f), height * 0.5f, j * (rackWidth * 0.5f - 0.06f)),
                         new Vector3(0.14f, height, 0.12f), steel);
                 }
             }
@@ -416,7 +422,7 @@ namespace Gossnab
             {
                 MakeBox(rackRoot, "SHELF_" + level, new Vector3(0f, shelfY[level], 0f),
                     new Vector3(rackDepth, 0.12f, rackWidth), shelfMat);
-                MakeBox(rackRoot, "SHELF_EDGE_" + level, new Vector3(aisleX * 0.47f, shelfY[level] + 0.03f, 0f),
+                MakeBox(rackRoot, "SHELF_EDGE_" + level, new Vector3(aisleX * 0.51f, shelfY[level] + 0.1f, 0f),
                     new Vector3(0.08f, 0.2f, rackWidth), level == 0 ? yellow : blue, false);
 
                 for (int bay = 0; bay < 3; bay++)
@@ -434,13 +440,6 @@ namespace Gossnab
                             Accessible = true
                         };
                         world.Slots.Add(slot);
-
-                        var bayPlate = GetMaterial("bay_plate", new Color(0.87f, 0.88f, 0.86f), 0.2f);
-                        MakeBox(rackRoot, "BAY_PLATE", new Vector3(aisleX * 0.485f, shelfY[level] + 0.09f, bz),
-                            new Vector3(0.02f, 0.15f, 0.45f), bayPlate, false);
-                        BuildTextPlate(rackRoot, (bay + 1).ToString(), new Vector3(aisleX * 0.49f, shelfY[level] + 0.09f, bz),
-                            west ? Quaternion.Euler(0f, -90f, 0f) : Quaternion.Euler(0f, 90f, 0f), 0.25f,
-                            new Color(0.08f, 0.1f, 0.12f), false);
                     }
                 }
             }
@@ -480,12 +479,15 @@ namespace Gossnab
 
                 var lightGo = new GameObject("PREMIUM_POINT");
                 lightGo.transform.SetParent(rackRoot);
-                lightGo.transform.position = new Vector3(x + aisleX * 0.2f, 3.2f, z);
+                lightGo.transform.position = new Vector3(x + aisleX * 0.2f, 5.6f, z);
+                lightGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 var light = lightGo.AddComponent<Light>();
-                light.type = LightType.Point;
+                light.type = LightType.Spot;
                 light.color = new Color(1f, 0.62f, 0.2f);
-                light.intensity = 2.2f;
-                light.range = 8f;
+                light.intensity = 30f;
+                light.range = 18f;
+                light.spotAngle = 90f;
+                light.innerSpotAngle = 58f;
             }
 
             // Decorative stock on upper shelves.
@@ -496,8 +498,10 @@ namespace Gossnab
                 {
                     if ((level + bay + (west ? 1 : 0)) % 3 == 0) continue;
                     float bz = (bay - 1) * 2.0f;
-                    var deco = MakeBox(rackRoot, "DECO_BOX", new Vector3(0f, shelfY[level] + 0.34f, bz),
-                        new Vector3(Random.Range(0.9f, 1.4f), Random.Range(0.45f, 0.66f), Random.Range(0.8f, 1.2f)), decoMat);
+                    float decoHeight = Random.Range(0.45f, 0.66f);
+                    var deco = MakeBox(rackRoot, "DECO_BOX",
+                        new Vector3(0f, shelfY[level] + 0.06f + decoHeight * 0.5f, bz),
+                        new Vector3(Random.Range(0.9f, 1.4f), decoHeight, Random.Range(0.8f, 1.2f)), decoMat);
                     deco.transform.rotation = Quaternion.Euler(0f, Random.Range(-9f, 9f), 0f);
                 }
             }
@@ -538,12 +542,15 @@ namespace Gossnab
 
             var lightGo = new GameObject("SHOP_LIGHT");
             lightGo.transform.SetParent(shop);
-            lightGo.transform.position = new Vector3(-18.55f, 3.45f, -20.5f);
+            lightGo.transform.position = new Vector3(-18.55f, 4.3f, -20.5f);
+            lightGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             var light = lightGo.AddComponent<Light>();
-            light.type = LightType.Point;
+            light.type = LightType.Spot;
             light.color = new Color(1f, 0.68f, 0.35f);
-            light.intensity = 5.6f;
-            light.range = 12f;
+            light.intensity = 45f;
+            light.range = 24f;
+            light.spotAngle = 92f;
+            light.innerSpotAngle = 60f;
 
             BuildTextPlate(shop, "МАГАЗИН", new Vector3(-19.56f, 4.25f, -20.5f), Quaternion.Euler(0f, -90f, 0f), 1.05f,
                 new Color(0.32f, 0.8f, 1f), true);
@@ -671,7 +678,7 @@ namespace Gossnab
             var chair = new GameObject("COLLEAGUE").transform;
             chair.SetParent(parent);
             chair.position = new Vector3(-18.35f, 0f, -28.75f);
-            chair.rotation = Quaternion.Euler(0f, 90f, 0f);
+            chair.rotation = Quaternion.Euler(0f, -90f, 0f);
 
             var dark = GetMaterial("colleague_pants", new Color(0.12f, 0.16f, 0.22f), 0.15f);
             var shirt = GetMaterial("colleague_shirt", new Color(0.22f, 0.38f, 0.65f), 0.12f);
@@ -679,13 +686,14 @@ namespace Gossnab
             var chairMat = GetMaterial("chair", new Color(0.08f, 0.08f, 0.09f), 0.2f);
 
             MakeBox(chair, "CHAIR_SEAT", new Vector3(0f, 0.72f, 0f), new Vector3(0.9f, 0.14f, 0.9f), chairMat);
-            MakeBox(chair, "CHAIR_BACK", new Vector3(0f, 1.25f, -0.42f), new Vector3(0.9f, 1.0f, 0.12f), chairMat);
+            MakeBox(chair, "CHAIR_BACK", new Vector3(0f, 1.25f, 0.42f), new Vector3(0.9f, 1.0f, 0.12f), chairMat);
             MakeBox(chair, "CHAIR_LEG", new Vector3(0f, 0.34f, 0f), new Vector3(0.12f, 0.7f, 0.12f), chairMat, false);
 
             MakeBox(chair, "LEGS", new Vector3(0f, 1.02f, 0.02f), new Vector3(0.68f, 0.55f, 0.55f), dark);
             MakeBox(chair, "TORSO", new Vector3(0f, 1.58f, -0.05f), new Vector3(0.72f, 0.8f, 0.48f), shirt);
-            MakeBox(chair, "HEAD", new Vector3(0f, 2.12f, 0.02f), new Vector3(0.46f, 0.46f, 0.44f), skin);
-            MakeBox(chair, "CAP", new Vector3(0f, 2.37f, 0.02f), new Vector3(0.52f, 0.1f, 0.5f), dark);
+            MakeBox(chair, "NECK", new Vector3(0f, 2.0f, 0.02f), new Vector3(0.22f, 0.18f, 0.22f), skin);
+            MakeBox(chair, "HEAD", new Vector3(0f, 2.26f, 0.02f), new Vector3(0.46f, 0.46f, 0.44f), skin);
+            MakeBox(chair, "CAP", new Vector3(0f, 2.52f, 0.02f), new Vector3(0.52f, 0.1f, 0.5f), dark);
             MakeBox(chair, "ARM_L", new Vector3(-0.45f, 1.58f, 0.05f), new Vector3(0.16f, 0.62f, 0.18f), shirt, false);
             MakeBox(chair, "ARM_R", new Vector3(0.45f, 1.58f, 0.05f), new Vector3(0.16f, 0.62f, 0.18f), shirt, false);
             BuildTextPlate(chair, "Z z z", new Vector3(0.55f, 2.25f, 0f), Quaternion.Euler(0f, -90f, 0f), 0.42f,
@@ -717,12 +725,15 @@ namespace Gossnab
 
             var lightGo = new GameObject("PVZ_LIGHT");
             lightGo.transform.SetParent(root.transform);
-            lightGo.transform.position = new Vector3(18.0f, 2.85f, -23f);
+            lightGo.transform.position = new Vector3(18.0f, 3.05f, -23f);
+            lightGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             var light = lightGo.AddComponent<Light>();
-            light.type = LightType.Point;
+            light.type = LightType.Spot;
             light.color = new Color(1f, 0.72f, 0.38f);
-            light.intensity = 4.2f;
-            light.range = 7f;
+            light.intensity = 40f;
+            light.range = 16f;
+            light.spotAngle = 92f;
+            light.innerSpotAngle = 62f;
 
             BuildTextPlate(root.transform, "ПВЗ", new Vector3(19.55f, 4.25f, -23f),
                 Quaternion.Euler(0f, 90f, 0f), 1.05f, new Color(0.35f, 1f, 0.82f), true);
@@ -758,8 +769,6 @@ namespace Gossnab
             dock.SetParent(parent);
             var dark = GetMaterial("dock_dark", new Color(0.12f, 0.15f, 0.18f), 0.2f);
             var yellow = GetMaterial("dock_yellow", new Color(0.96f, 0.68f, 0.1f), 0.2f);
-            var truckMat = GetMaterial("truck", new Color(0.7f, 0.73f, 0.75f), 0.32f);
-            var glass = GetMaterial("truck_glass", new Color(0.12f, 0.22f, 0.3f), 0.7f);
 
             MakeBox(dock, "DOCK_GATE", new Vector3(-19.62f, 3.1f, 18f), new Vector3(0.18f, 6.2f, 10f), dark);
             for (int i = 0; i < 8; i++)
@@ -770,35 +779,12 @@ namespace Gossnab
             MakeBox(dock, "DOCK_PLATFORM", new Vector3(-17f, 0.65f, 18f), new Vector3(4f, 1.3f, 10f), dark);
             BuildTextPlate(dock, "ВЫГРУЗКА", new Vector3(-19.4f, 6.65f, 18f), Quaternion.Euler(0f, -90f, 0f), 0.82f,
                 new Color(1f, 0.8f, 0.35f), false);
-
-            // A simplified truck backed into the dock.
-            var truckRoot = new GameObject("TRUCK").transform;
-            truckRoot.SetParent(dock);
-            truckRoot.position = new Vector3(-17.2f, 0f, 18f);
-            truckRoot.rotation = Quaternion.Euler(0f, 90f, 0f);
-            MakeBox(truckRoot, "CARGO", new Vector3(0f, 2.6f, -2.4f), new Vector3(2.5f, 2.8f, 4.8f), truckMat);
-            MakeBox(truckRoot, "CAB", new Vector3(0f, 1.8f, 1.1f), new Vector3(2.3f, 2.1f, 1.8f), truckMat);
-            MakeBox(truckRoot, "WINDOW", new Vector3(0f, 2.2f, 2.02f), new Vector3(1.7f, 0.72f, 0.06f), glass, false);
-            for (int i = -1; i <= 1; i += 2)
-            {
-                for (int j = -1; j <= 1; j += 2)
-                {
-                    var wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    wheel.name = "WHEEL";
-                    wheel.transform.SetParent(truckRoot);
-                    wheel.transform.localPosition = new Vector3(i * 1.15f, 0.8f, j * 1.7f);
-                    wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                    wheel.transform.localScale = new Vector3(1.5f, 0.23f, 1.5f);
-                    wheel.GetComponent<MeshRenderer>().sharedMaterial = GetMaterial("tire", new Color(0.04f, 0.04f, 0.045f), 0.1f);
-                }
-            }
         }
 
         private static void BuildProps(Transform parent)
         {
             var wood = GetMaterial("pallet_wood", new Color(0.42f, 0.28f, 0.14f), 0.1f);
             var cardboard = GetMaterial("loose_cardboard", new Color(0.55f, 0.37f, 0.2f), 0.1f);
-            var plastic = GetMaterial("plastic", new Color(0.12f, 0.25f, 0.35f), 0.25f);
 
             var props = new GameObject("PROPS").transform;
             props.SetParent(parent);
@@ -809,28 +795,10 @@ namespace Gossnab
                 float z = -18f + (i / 2) * 8f + Random.Range(-0.5f, 0.5f);
                 if (z > 24f) continue;
                 MakeBox(props, "PALLET", new Vector3(x, 0.09f, z), new Vector3(1.3f, 0.18f, 1.1f), wood, false);
-                var box = MakeBox(props, "LOOSE_BOX", new Vector3(x, 0.55f, z),
-                    new Vector3(Random.Range(0.7f, 1.05f), Random.Range(0.55f, 0.8f), Random.Range(0.65f, 0.9f)), cardboard);
+                float boxHeight = Random.Range(0.45f, 0.65f);
+                var box = MakeBox(props, "LOOSE_BOX", new Vector3(x, 0.18f + boxHeight * 0.5f, z),
+                    new Vector3(Random.Range(0.55f, 0.8f), boxHeight, Random.Range(0.5f, 0.75f)), cardboard);
                 box.transform.rotation = Quaternion.Euler(0f, Random.Range(-8f, 8f), 0f);
-            }
-
-            // Forklift silhouette, tucked away to the east.
-            var forklift = new GameObject("FORKLIFT").transform;
-            forklift.SetParent(props);
-            forklift.position = new Vector3(12.5f, 0f, 20.5f);
-            forklift.rotation = Quaternion.Euler(0f, -30f, 0f);
-            MakeBox(forklift, "BODY", new Vector3(0f, 0.8f, 0f), new Vector3(1.4f, 1.3f, 2.2f), plastic);
-            MakeBox(forklift, "CAGE", new Vector3(0f, 1.9f, -0.2f), new Vector3(1.2f, 1.6f, 1.2f), plastic, false);
-            MakeBox(forklift, "MAST", new Vector3(0f, 1.7f, 1.3f), new Vector3(0.15f, 3.3f, 0.15f), GetMaterial("fork_metal", new Color(0.5f, 0.53f, 0.56f), 0.5f, 0.6f));
-            for (int i = -1; i <= 1; i += 2)
-            {
-                var wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                wheel.name = "FORK_WHEEL";
-                wheel.transform.SetParent(forklift);
-                wheel.transform.localPosition = new Vector3(i * 0.78f, 0.45f, -0.65f);
-                wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                wheel.transform.localScale = new Vector3(0.8f, 0.2f, 0.8f);
-                wheel.GetComponent<MeshRenderer>().sharedMaterial = GetMaterial("tire", new Color(0.04f, 0.04f, 0.045f), 0.1f);
             }
 
             // A couple of safety cones around the conveyor end.
@@ -900,24 +868,14 @@ namespace Gossnab
                 {
                     MakeBox(details, "FLOOR_ARROW", new Vector3(side * 4.5f, 0.018f, z),
                         new Vector3(0.16f, 0.02f, 0.8f), floorPaint, false);
-                    var head = MakeBox(details, "FLOOR_ARROW_HEAD", new Vector3(side * 4.5f, 0.018f, z + 0.35f),
-                        new Vector3(0.48f, 0.02f, 0.35f), floorPaint, false);
-                    head.transform.rotation = Quaternion.Euler(0f, 45f, 0f);
+                    for (int headSide = -1; headSide <= 1; headSide += 2)
+                    {
+                        var head = MakeBox(details, "FLOOR_ARROW_HEAD",
+                            new Vector3(side * 4.5f + headSide * 0.1f, 0.018f, z + 0.38f),
+                            new Vector3(0.13f, 0.02f, 0.45f), floorPaint, false);
+                        head.transform.rotation = Quaternion.Euler(0f, -headSide * 35f, 0f);
+                    }
                 }
-            }
-
-            var wood = GetMaterial("pallet_wood", new Color(0.42f, 0.28f, 0.14f), 0.1f);
-            var cardboard = GetMaterial("loose_cardboard", new Color(0.55f, 0.37f, 0.2f), 0.1f);
-            for (int i = 0; i < 3; i++)
-            {
-                float x = 12.8f;
-                float z = -12f + i * 2.3f;
-                MakeBox(details, "STACK_PALLET", new Vector3(x, 0.1f + i * 0.22f, z),
-                    new Vector3(1.6f, 0.18f, 1.3f), wood, false);
-                MakeBox(details, "STACK_BOX", new Vector3(x, 0.65f + i * 0.22f, z),
-                    new Vector3(1.05f, 0.8f, 0.9f), cardboard);
-                MakeBox(details, "STACK_BOX_SMALL", new Vector3(x + 0.1f, 1.15f + i * 0.22f, z),
-                    new Vector3(0.55f, 0.42f, 0.55f), cardboard, false);
             }
 
             // A few wet-floor / caution boards around the loading zone.
@@ -1008,11 +966,14 @@ namespace Gossnab
                     var lightGo = new GameObject("CEILING_LIGHT");
                     lightGo.transform.SetParent(parent);
                     lightGo.transform.position = new Vector3(side * 5.8f, 6.8f, z);
+                    lightGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                     var light = lightGo.AddComponent<Light>();
-                    light.type = LightType.Point;
+                    light.type = LightType.Spot;
                     light.color = new Color(0.72f, 0.84f, 1f);
-                    light.intensity = 5.8f;
-                    light.range = 22f;
+                    light.intensity = 80f;
+                    light.range = 45f;
+                    light.spotAngle = 90f;
+                    light.innerSpotAngle = 60f;
                     light.shadows = LightShadows.None;
                 }
             }
@@ -1030,11 +991,14 @@ namespace Gossnab
                     var lightGo = new GameObject("SIDE_CEILING_LIGHT");
                     lightGo.transform.SetParent(parent);
                     lightGo.transform.position = new Vector3(side * 11.4f, 6.8f, sideLampZ[i]);
+                    lightGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                     var light = lightGo.AddComponent<Light>();
-                    light.type = LightType.Point;
+                    light.type = LightType.Spot;
                     light.color = new Color(0.8f, 0.88f, 1f);
-                    light.intensity = 4.8f;
-                    light.range = 18f;
+                    light.intensity = 64f;
+                    light.range = 40f;
+                    light.spotAngle = 88f;
+                    light.innerSpotAngle = 58f;
                     light.shadows = LightShadows.None;
                 }
             }
@@ -1042,38 +1006,31 @@ namespace Gossnab
             // Warm light at the loading portal.
             var portalLightGo = new GameObject("PORTAL_LIGHT");
             portalLightGo.transform.SetParent(parent);
-            portalLightGo.transform.position = new Vector3(0f, 4f, 28.5f);
+            portalLightGo.transform.position = new Vector3(0f, 6.6f, 28.5f);
+            portalLightGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             var portalLight = portalLightGo.AddComponent<Light>();
-            portalLight.type = LightType.Point;
+            portalLight.type = LightType.Spot;
             portalLight.color = new Color(0.65f, 0.82f, 1f);
-            portalLight.intensity = 6.2f;
-            portalLight.range = 22f;
+            portalLight.intensity = 75f;
+            portalLight.range = 42f;
+            portalLight.spotAngle = 95f;
+            portalLight.innerSpotAngle = 64f;
 
-            // Centered fill along the conveyor aisle.
+            // Centered directional fill along the conveyor aisle.
             for (int i = 0; i < 5; i++)
             {
                 float z = -23f + i * 11.5f;
-                var fillGo = new GameObject("AISLE_FILL_LIGHT");
-                fillGo.transform.SetParent(parent);
-                fillGo.transform.position = new Vector3(0f, 4.8f, z);
-                var fill = fillGo.AddComponent<Light>();
-                fill.type = LightType.Point;
-                fill.color = new Color(0.74f, 0.84f, 0.98f);
-                fill.intensity = 3.0f;
-                fill.range = 18f;
-                fill.shadows = LightShadows.None;
-
                 var spotGo = new GameObject("CEILING_SPOT");
                 spotGo.transform.SetParent(parent);
                 spotGo.transform.position = new Vector3(0f, 6.9f, z);
                 spotGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 var spot = spotGo.AddComponent<Light>();
                 spot.type = LightType.Spot;
-                spot.color = new Color(1f, 0.9f, 0.76f);
-                spot.intensity = 8.0f;
-                spot.range = 26f;
-                spot.spotAngle = 84f;
-                spot.innerSpotAngle = 48f;
+                spot.color = new Color(1f, 0.92f, 0.8f);
+                spot.intensity = 100f;
+                spot.range = 48f;
+                spot.spotAngle = 95f;
+                spot.innerSpotAngle = 64f;
                 spot.shadows = LightShadows.Soft;
                 spot.shadowStrength = 0.65f;
             }
@@ -1088,22 +1045,25 @@ namespace Gossnab
                 var shopSpot = shopSpotGo.AddComponent<Light>();
                 shopSpot.type = LightType.Spot;
                 shopSpot.color = new Color(1f, 0.88f, 0.7f);
-                shopSpot.intensity = 8.5f;
-                shopSpot.range = 18f;
-                shopSpot.spotAngle = 72f;
-                shopSpot.innerSpotAngle = 44f;
+                shopSpot.intensity = 50f;
+                shopSpot.range = 36f;
+                shopSpot.spotAngle = 92f;
+                shopSpot.innerSpotAngle = 64f;
                 shopSpot.shadows = LightShadows.Soft;
                 shopSpot.shadowStrength = 0.6f;
             }
 
             var kolyLightGo = new GameObject("KOLY_CORNER_LIGHT");
             kolyLightGo.transform.SetParent(parent);
-            kolyLightGo.transform.position = new Vector3(-17.0f, 2.5f, -28.4f);
+            kolyLightGo.transform.position = new Vector3(-18.35f, 5.9f, -28.75f);
+            kolyLightGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             var kolyLight = kolyLightGo.AddComponent<Light>();
-            kolyLight.type = LightType.Point;
+            kolyLight.type = LightType.Spot;
             kolyLight.color = new Color(1f, 0.82f, 0.58f);
-            kolyLight.intensity = 3.6f;
-            kolyLight.range = 6.5f;
+            kolyLight.intensity = 38f;
+            kolyLight.range = 16f;
+            kolyLight.spotAngle = 95f;
+            kolyLight.innerSpotAngle = 64f;
             kolyLight.shadows = LightShadows.None;
 
             // Extra downward light over the shop / equipment area.
@@ -1116,10 +1076,10 @@ namespace Gossnab
                 var equipmentSpot = equipmentSpotGo.AddComponent<Light>();
                 equipmentSpot.type = LightType.Spot;
                 equipmentSpot.color = new Color(1f, 0.9f, 0.76f);
-                equipmentSpot.intensity = 6.5f;
-                equipmentSpot.range = 18f;
-                equipmentSpot.spotAngle = 76f;
-                equipmentSpot.innerSpotAngle = 46f;
+                equipmentSpot.intensity = 44f;
+                equipmentSpot.range = 40f;
+                equipmentSpot.spotAngle = 95f;
+                equipmentSpot.innerSpotAngle = 66f;
                 equipmentSpot.shadows = LightShadows.Soft;
                 equipmentSpot.shadowStrength = 0.6f;
             }
@@ -1150,8 +1110,9 @@ namespace Gossnab
             get
             {
                 if (_textMaterial != null) return _textMaterial;
-                var shader = Shader.Find("Sprites/Default");
+                var shader = Resources.Load<Shader>("WorldText");
                 if (shader == null) shader = Shader.Find("GUI/Text Shader");
+                if (shader == null) shader = Shader.Find("Sprites/Default");
                 _textMaterial = new Material(shader);
                 _textMaterial.name = "MAT_WORLD_TEXT";
                 if (UiFont != null && UiFont.material != null)
@@ -1174,7 +1135,8 @@ namespace Gossnab
             go.transform.localRotation = rotation;
 
             var mesh = go.AddComponent<TextMesh>();
-            mesh.text = text;
+            string localizedText = Loc.T(text);
+            mesh.text = localizedText;
             mesh.font = UiFont;
             mesh.fontSize = 72;
             mesh.characterSize = 0.07f * size;
@@ -1183,7 +1145,10 @@ namespace Gossnab
             mesh.color = color;
             mesh.richText = true;
             var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = WorldTextMaterial;
+            var textMat = new Material(WorldTextMaterial);
+            if (textMat.HasProperty("_Color")) textMat.SetColor("_Color", color);
+            textMat.renderQueue = 3000;
+            renderer.sharedMaterial = textMat;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
 
@@ -1191,7 +1156,7 @@ namespace Gossnab
             {
                 var backingMat = GetMaterial("text_backing", new Color(0.02f, 0.03f, 0.045f, 1f), 0.1f);
                 var backing = MakeBox(parent, "TEXT_BACKING", position + rotation * new Vector3(0f, 0f, 0.022f),
-                    new Vector3(size * text.Length * 0.32f, size * 0.55f, 0.02f), backingMat, false);
+                    new Vector3(size * localizedText.Length * 0.32f, size * 0.55f, 0.02f), backingMat, false);
                 backing.transform.rotation = rotation;
                 backing.transform.SetSiblingIndex(go.transform.GetSiblingIndex());
             }
@@ -1204,7 +1169,7 @@ namespace Gossnab
             go.transform.SetParent(parent);
             go.transform.localPosition = position;
             var mesh = go.AddComponent<TextMesh>();
-            mesh.text = text;
+            mesh.text = Loc.T(text);
             mesh.font = UiFont;
             mesh.fontSize = fontSize;
             mesh.characterSize = characterSize;
@@ -1213,7 +1178,10 @@ namespace Gossnab
             mesh.color = color;
             mesh.richText = true;
             var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = WorldTextMaterial;
+            var textMat = new Material(WorldTextMaterial);
+            if (textMat.HasProperty("_Color")) textMat.SetColor("_Color", color);
+            textMat.renderQueue = 3000;
+            renderer.sharedMaterial = textMat;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             return mesh;

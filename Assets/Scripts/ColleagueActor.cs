@@ -13,6 +13,7 @@ namespace Gossnab
         private Transform _legL;
         private Transform _legR;
         private Transform _carryPoint;
+        private GameObject _sleepText;
         private Package _carriedPackage;
         private Vector3 _home;
         private Quaternion _homeRotation;
@@ -48,9 +49,10 @@ namespace Gossnab
             MakePart(_body, "TORSO", new Vector3(0f, 1.25f, 0f), new Vector3(0.7f, 0.75f, 0.4f), shirt);
             _head = new GameObject("HEAD_PIVOT").transform;
             _head.SetParent(_body, false);
-            _head.localPosition = new Vector3(0f, 1.68f, 0f);
+            _head.localPosition = new Vector3(0f, 1.88f, 0f);
             MakePart(_head, "HEAD", Vector3.zero, new Vector3(0.43f, 0.43f, 0.4f), skin);
-            MakePart(_head, "CAP", new Vector3(0f, 0.24f, 0f), new Vector3(0.49f, 0.08f, 0.46f), cap);
+            MakePart(_head, "CAP", new Vector3(0f, 0.28f, 0f), new Vector3(0.49f, 0.08f, 0.46f), cap);
+            MakePart(_body, "NECK", new Vector3(0f, 1.64f, 0f), new Vector3(0.2f, 0.22f, 0.2f), skin);
 
             _armL = MakePivot(_body, "ARM_L", new Vector3(-0.42f, 1.55f, 0f));
             MakePart(_armL, "ARM_L_MESH", new Vector3(0f, -0.3f, 0f), new Vector3(0.16f, 0.6f, 0.16f), shirt);
@@ -65,6 +67,11 @@ namespace Gossnab
             _carryPoint = new GameObject("COLLEAGUE_CARRY").transform;
             _carryPoint.SetParent(_body, false);
             _carryPoint.localPosition = new Vector3(0f, 2.3f, 0f);
+
+            var sleepMesh = WarehouseBuilder.CreateWorldText(_body, "Z z z",
+                new Vector3(0.42f, 2.32f, 0.04f), 0.075f,
+                new Color(0.62f, 0.82f, 1f), 64);
+            _sleepText = sleepMesh.gameObject;
         }
 
         private static Transform MakePivot(Transform parent, string name, Vector3 position)
@@ -91,11 +98,12 @@ namespace Gossnab
         private void SetSeated(bool seated)
         {
             _seated = seated;
-            _body.localPosition = new Vector3(0f, seated ? -0.32f : 0f, 0f);
+            _body.localPosition = new Vector3(0f, seated ? -0.08f : 0f, 0f);
             _legL.localRotation = Quaternion.Euler(seated ? 78f : 0f, 0f, 0f);
             _legR.localRotation = Quaternion.Euler(seated ? 78f : 0f, 0f, 0f);
             _armL.localRotation = Quaternion.Euler(seated ? -18f : 0f, 0f, 0f);
             _armR.localRotation = Quaternion.Euler(seated ? -18f : 0f, 0f, 0f);
+            if (_sleepText != null) _sleepText.SetActive(seated);
         }
 
         public void Run(Package target, Order order)
@@ -118,6 +126,7 @@ namespace Gossnab
             }
 
             Vector3 startBody = _body.localPosition;
+            if (_sleepText != null) _sleepText.SetActive(false);
             float wake = 0f;
             while (wake < 0.8f)
             {
@@ -131,7 +140,7 @@ namespace Gossnab
                 yield return null;
             }
             _head.localRotation = Quaternion.identity;
-            _seated = false;
+            SetSeated(false);
 
             Vector3 targetPosition = target.transform.position;
             Vector3 approach = targetPosition + target.transform.forward * 1.1f;
@@ -236,6 +245,18 @@ namespace Gossnab
 
         private void LateUpdate()
         {
+            if (_sleepText != null && _sleepText.activeSelf)
+            {
+                var cam = Camera.main;
+                if (cam != null)
+                {
+                    Vector3 away = _sleepText.transform.position - cam.transform.position;
+                    if (away.sqrMagnitude > 0.001f)
+                    {
+                        _sleepText.transform.rotation = Quaternion.LookRotation(away);
+                    }
+                }
+            }
             if (_carrying && _carriedPackage != null && _carryPoint != null)
             {
                 _carriedPackage.SetEquipmentPose(_carryPoint.position, _carryPoint.rotation);

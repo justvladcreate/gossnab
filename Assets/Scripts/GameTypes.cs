@@ -54,7 +54,7 @@ namespace Gossnab
 
         public string SecondaryTraitName
         {
-            get { return TraitNameOf(SecondaryTrait); }
+            get { return Loc.T(TraitNameOf(SecondaryTrait)); }
         }
 
         public Color SecondaryTraitColor
@@ -106,10 +106,10 @@ namespace Gossnab
             {
                 switch (Section)
                 {
-                    case PackageSection.Oversized: return "КРУПНОГАБАРИТ";
-                    case PackageSection.Small: return "МАЛЫЙ ГРУЗ";
-                    case PackageSection.Premium: return "ПРЕМИУМ";
-                    default: return "СРЕДНИЙ ГРУЗ";
+                    case PackageSection.Oversized: return Loc.T("КРУПНОГАБАРИТ");
+                    case PackageSection.Small: return Loc.T("МАЛЫЙ ГРУЗ");
+                    case PackageSection.Premium: return Loc.T("ПРЕМИУМ");
+                    default: return Loc.T("СРЕДНИЙ ГРУЗ");
                 }
             }
         }
@@ -134,14 +134,14 @@ namespace Gossnab
             {
                 switch (Trait)
                 {
-                    case CargoTrait.Heavy: return "ТЯЖЁЛЫЙ";
-                    case CargoTrait.Glass: return "СТЕКЛО";
-                    case CargoTrait.Fragile: return "ХРУПКИЙ";
-                    case CargoTrait.Radioactive: return "РАДИАЦИЯ";
-                    case CargoTrait.Contraband: return "ОПАСНЫЙ";
-                    case CargoTrait.Premium: return "ПРЕМИУМ";
-                    case CargoTrait.Valuable: return "ЦЕННАЯ";
-                    default: return "ОБЫЧНЫЙ";
+                    case CargoTrait.Heavy: return Loc.T("ТЯЖЁЛЫЙ");
+                    case CargoTrait.Glass: return Loc.T("СТЕКЛО");
+                    case CargoTrait.Fragile: return Loc.T("ХРУПКИЙ");
+                    case CargoTrait.Radioactive: return Loc.T("РАДИАЦИЯ");
+                    case CargoTrait.Contraband: return Loc.T("ОПАСНЫЙ");
+                    case CargoTrait.Premium: return Loc.T("ПРЕМИУМ");
+                    case CargoTrait.Valuable: return Loc.T("ЦЕННАЯ");
+                    default: return Loc.T("ОБЫЧНЫЙ");
                 }
             }
         }
@@ -152,14 +152,14 @@ namespace Gossnab
             {
                 switch (Trait)
                 {
-                    case CargoTrait.Heavy: return "ТЯЖЁЛЫЙ";
-                    case CargoTrait.Glass: return "СТЕКЛО";
-                    case CargoTrait.Fragile: return "ХРУПКИЙ";
-                    case CargoTrait.Radioactive: return "РАДИОАКТИВНЫЙ";
-                    case CargoTrait.Contraband: return "ОПАСНЫЙ";
-                    case CargoTrait.Premium: return "ПРЕМИУМ";
-                    case CargoTrait.Valuable: return "ЦЕННУЮ";
-                    default: return "ОБЫЧНЫЙ";
+                    case CargoTrait.Heavy: return Loc.T("ТЯЖЁЛЫЙ");
+                    case CargoTrait.Glass: return Loc.T("СТЕКЛО");
+                    case CargoTrait.Fragile: return Loc.T("ХРУПКИЙ");
+                    case CargoTrait.Radioactive: return Loc.T("РАДИОАКТИВНЫЙ");
+                    case CargoTrait.Contraband: return Loc.T("ОПАСНЫЙ");
+                    case CargoTrait.Premium: return Loc.T("ПРЕМИУМ");
+                    case CargoTrait.Valuable: return Loc.T("ЦЕННУЮ");
+                    default: return Loc.T("ОБЫЧНЫЙ");
                 }
             }
         }
@@ -203,21 +203,21 @@ namespace Gossnab
                 switch (Trait)
                 {
                     case CargoTrait.Heavy:
-                        return "Тяжёлая посылка сильно замедляет. Каждую секунду есть 5% шанс надорвать спину и потерять 40 здоровья. Рохля или помощь Коли спасают.";
+                        return Loc.T("Тяжёлая посылка сильно замедляет. Каждую секунду есть 5% шанс надорвать спину и потерять 40 здоровья. Рохля или помощь Коли спасают.");
                     case CargoTrait.Glass:
-                        return "Стекло бьётся от удара о стену или неаккуратного броска. Ущерб вычтут из зарплаты. Кепка уменьшает шанс.";
+                        return Loc.T("Стекло бьётся от удара о стену или неаккуратного броска. Ущерб вычтут из зарплаты. Кепка уменьшает шанс.");
                     case CargoTrait.Fragile:
-                        return "Хрупкий груз может помяться при падении. Штрафа нет, но стоимость заказа снизится.";
+                        return Loc.T("Хрупкий груз может помяться при падении. Штрафа нет, но стоимость заказа снизится.");
                     case CargoTrait.Radioactive:
-                        return "Пока посылка в руках, радиация отнимает здоровье. Купите ХБЗ — с ним переноска безопасна.";
+                        return Loc.T("Пока посылка в руках, радиация отнимает здоровье. Купите ХБЗ — с ним переноска безопасна.");
                     case CargoTrait.Contraband:
-                        return "Опасный груз. На ленте есть шанс, что контрабанду найдут и вас уволят. Если повезёт — оплата x4. Риск растёт после каждой удачи. Можно выбросить в мусор, но денег за это не дадут.";
+                        return Loc.T("Опасный груз. На ленте есть шанс, что контрабанду найдут и вас уволят. Если повезёт — оплата x4. Риск растёт после каждой удачи. Можно выбросить в мусор, но денег за это не дадут.");
                     case CargoTrait.Premium:
-                        return "Срочный премиум-заказ. Его нужно доставить до конца отдельного таймера. Телефон в магазине добавляет 30% времени.";
+                        return Loc.T("Срочный премиум-заказ. Его нужно доставить до конца отдельного таймера. Телефон в магазине добавляет 30% времени.");
                     case CargoTrait.Valuable:
-                        return "Ценные вещи внутри. При утилизации вы забираете содержимое, но рискуете получить штраф за потерянный заказ.";
+                        return Loc.T("Ценные вещи внутри. При утилизации вы забираете содержимое, но рискуете получить штраф за потерянный заказ.");
                     default:
-                        return "Обычная посылка без особых рисков. Следите за весом и таймером.";
+                        return Loc.T("Обычная посылка без особых рисков. Следите за весом и таймером.");
                 }
             }
         }

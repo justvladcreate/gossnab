@@ -3,6 +3,8 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Gossnab
 {
@@ -101,6 +103,14 @@ namespace Gossnab
             yield return new WaitForSeconds(2.0f);
             Capture("03_gameplay");
             yield return EndOfFrame();
+            yield return null;
+
+            gm.Health = 20f;
+            yield return new WaitForSeconds(0.25f);
+            Capture("21_low_health");
+            yield return EndOfFrame();
+            yield return null;
+            gm.Health = 100f;
             yield return null;
 
             // Close-up of the requested package and rack labels.
@@ -434,6 +444,41 @@ namespace Gossnab
                 cam.rotation = oldRot;
                 gm.Player.enabled = true;
                 yield return null;
+
+                for (int i = 0; i < 30 && gm.UI.IsBlocking; i++)
+                {
+                    gm.UI.CloseEvent();
+                    gm.UI.CloseShop();
+                    gm.UI.CloseJournal();
+                    gm.UI.CloseSettings();
+                    gm.UI.ClosePause();
+                    yield return new WaitForSecondsRealtime(0.05f);
+                }
+                var pvzTarget = gm.PvzOrder.Target;
+                gm.Player.enabled = false;
+                gm.Player.transform.position = new Vector3(16.2f, 0.3f, -23f);
+                gm.Player.enabled = true;
+                yield return null;
+                var pickMethod = typeof(PlayerController).GetMethod("PickUp",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                if (pickMethod != null) pickMethod.Invoke(gm.Player, new object[] { pvzTarget });
+                yield return null;
+                float pvzDistance = Vector3.Distance(
+                    new Vector3(gm.Player.transform.position.x, 0f, gm.Player.transform.position.z),
+                    new Vector3(gm.World.PvzPoint.x, 0f, gm.World.PvzPoint.z));
+                Debug.Log("SELFTEST: pvz handover prep dist=" + pvzDistance.ToString("0.00") +
+                          " carried=" + (gm.Player.CarriedPackage == pvzTarget) +
+                          " prompt=" + gm.Player.HasPrompt + " [" + gm.Player.PromptText + "]" +
+                          " canPlay=" + gm.CanPlay + " blocking=" + gm.UI.IsBlocking +
+                          " started=" + gm.Started + " over=" + gm.IsGameOver +
+                          " targetMatch=" + (gm.PvzOrder != null && gm.PvzOrder.Target == pvzTarget) +
+                          " pvzActive=" + gm.PvzActive);
+                gm.Player.DebugForceInteract();
+                yield return null;
+                yield return new WaitForSeconds(0.2f);
+                Debug.Log("SELFTEST: pvz handover result delivered=" + gm.PvzDelivered +
+                          " order=" + (gm.PvzOrder != null) +
+                          " carried=" + (gm.Player.CarriedPackage != null));
             }
 
             Debug.Log("SELFTEST: DONE money=" + gm.Money + " delivered=" + gm.Delivered + " errors=" + gm.Errors);

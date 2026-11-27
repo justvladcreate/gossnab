@@ -135,6 +135,7 @@ namespace Gossnab
         public bool HasCap;
         public bool HasDetector;
         public bool HasPhone;
+        public bool HasTablet;
         public bool HasJournal;
         public bool HasForklift;
         public int Pills;
@@ -178,7 +179,18 @@ namespace Gossnab
         public float BreakChanceMultiplier { get { return HasCap ? 0.85f : 1f; } }
         public float SpeedMultiplier { get { return HasVest ? 1.1f : 1f; } }
         public float PremiumTimeMultiplier { get { return HasPhone ? 1.3f : 1f; } }
+        public float NormalTimeMultiplier { get { return HasTablet ? 1.25f : 1f; } }
         public float EffectiveContrabandRisk { get { return ContrabandRisk * (HasDetector ? 0.5f : 1f); } }
+
+        public float DeliveriesPerMinute
+        {
+            get
+            {
+                if (!Started) return 0f;
+                float minutes = Mathf.Max(1f, (_gameplayTime - _shiftStartedAt) / 60f);
+                return Delivered / minutes;
+            }
+        }
 
         public bool CanPlay
         {
@@ -195,6 +207,7 @@ namespace Gossnab
         private float _radiationFxTimer;
         private float _heavyFxTimer;
         private float _shiftStartedAt;
+        private float _gameplayTime;
         private Vector3 _lastIdlePosition;
         private float _idleSeconds;
         private bool _idleNoticeShown;
@@ -232,6 +245,7 @@ namespace Gossnab
             public bool hasCap;
             public bool hasDetector;
             public bool hasPhone;
+            public bool hasTablet;
             public bool hasEnergy;
             public bool hasForklift;
             public bool hasJournal;
@@ -249,6 +263,7 @@ namespace Gossnab
             public bool slowWorkerWarning;
             public bool hardcoreEvent;
             public bool secondHardcoreEvent;
+            public int hardcoreEventIndex;
             public int pvzDelivered;
         }
 
@@ -269,6 +284,7 @@ namespace Gossnab
             _isAutotest = System.Array.Exists(System.Environment.GetCommandLineArgs(),
                 arg => arg == "-autotest");
             if (!_isAutotest) LoadSaveFromDisk();
+            Loc.Load();
             ModalTutorialsEnabled = PlayerPrefs.GetInt("gossnab_modal_tutorials", 1) == 1;
             BuildShopItems();
             BuildWorld();
@@ -326,6 +342,7 @@ namespace Gossnab
                     hasCap = HasCap,
                     hasDetector = HasDetector,
                     hasPhone = HasPhone,
+                    hasTablet = HasTablet,
                     hasEnergy = HasEnergyDrink,
                     hasForklift = HasForklift,
                     hasJournal = HasJournal,
@@ -343,6 +360,7 @@ namespace Gossnab
                     slowWorkerWarning = SlowWorkerWarningShown,
                     hardcoreEvent = HardcoreEventTriggered,
                     secondHardcoreEvent = SecondHardcoreEventTriggered,
+                    hardcoreEventIndex = HardcoreEventIndex,
                     pvzDelivered = PvzDelivered
                 };
                 _saveData = data;
@@ -400,6 +418,7 @@ namespace Gossnab
             HasCap = data.hasCap;
             HasDetector = data.hasDetector;
             HasPhone = data.hasPhone;
+            HasTablet = data.hasTablet;
             HasEnergyDrink = data.hasEnergy;
             HasForklift = data.hasForklift;
             HasJournal = data.hasJournal;
@@ -417,8 +436,10 @@ namespace Gossnab
             SlowWorkerWarningShown = data.slowWorkerWarning;
             HardcoreEventTriggered = data.hardcoreEvent;
             SecondHardcoreEventTriggered = data.secondHardcoreEvent;
+            HardcoreEventIndex = data.hardcoreEventIndex;
             PvzDelivered = data.pvzDelivered;
             Stamina = Mathf.Clamp(data.stamina, 0f, StaminaMax);
+            if (HardcoreEventIndex == 2) ApplyConfiscatedTechPrices();
 
             if (HasRohlja) SpawnEquipment(EquipmentType.Rohlja);
             if (HasForklift) SpawnEquipment(EquipmentType.Forklift);
@@ -679,7 +700,7 @@ namespace Gossnab
                 Name = "Журнал смены",
                 ShortName = "ЖР",
                 Description = "Справочник по значкам, процентам и услугам. Открывается на TAB.",
-                Price = 700,
+                Price = 100,
                 OneTime = true,
                 Accent = new Color(0.75f, 0.65f, 0.4f),
                 Kind = ShopItemKind.Equipment
@@ -777,10 +798,21 @@ namespace Gossnab
                 Id = "phone",
                 Name = "Телефон",
                 ShortName = "ТФ",
-                Description = "Связь с диспетчером. Увеличивает время на премиум-заказ на 30%.",
+                Description = "Связь с диспетчером. Даёт +30% времени на премиум-заказ и премиум-клиента ПВЗ.",
                 Price = 1200,
                 OneTime = true,
                 Accent = new Color(0.45f, 0.9f, 0.85f),
+                Kind = ShopItemKind.Equipment
+            });
+            ShopItems.Add(new ShopItemDef
+            {
+                Id = "tablet",
+                Name = "Планшет",
+                ShortName = "ПЛ",
+                Description = "Планшет с приложением склада. Позволяет узнать о заказе раньше, чем он появится, поэтому на основной заказ даётся на 25% больше времени.",
+                Price = 900,
+                OneTime = true,
+                Accent = new Color(0.75f, 0.85f, 1f),
                 Kind = ShopItemKind.Equipment
             });
         }
@@ -800,7 +832,7 @@ namespace Gossnab
             ContrabandRisk = ContrabandStartRisk;
             TheftRiskBonus = 0f;
             ColleaguePrice = InitialColleaguePrice;
-            _shiftStartedAt = Time.time;
+            _shiftStartedAt = _gameplayTime;
             _lastIdlePosition = Player != null ? Player.transform.position : Vector3.zero;
             _idleSeconds = 0f;
             _idleNoticeShown = false;
@@ -837,6 +869,7 @@ namespace Gossnab
                 return;
             }
 
+            _gameplayTime += Time.deltaTime;
             var kb = Keyboard.current;
             if (kb != null)
             {
@@ -865,7 +898,7 @@ namespace Gossnab
             TickLadderBridge(dt);
             TickWorkMonitors(dt);
 
-            if (TutorialShopPending && _shopTutorialDeadline > 0f && Time.time >= _shopTutorialDeadline)
+            if (TutorialShopPending && _shopTutorialDeadline > 0f && _gameplayTime >= _shopTutorialDeadline)
             {
                 TutorialShopPending = false;
                 if (World.ShopMarker != null) World.ShopMarker.SetVisible(false);
@@ -884,12 +917,15 @@ namespace Gossnab
 
         private void TickWorkMonitors(float dt)
         {
+            if (UI != null && UI.IsBlocking) return;
             if (Player == null) return;
 
-            float shiftTime = Time.time - _shiftStartedAt;
-            if (CamerasEnabled && !SlowWorkerWarningShown && shiftTime >= 600f && Delivered <= 10)
+            float shiftTime = _gameplayTime - _shiftStartedAt;
+            if (CamerasEnabled && !SlowWorkerWarningShown && shiftTime >= 300f)
             {
-                TriggerSlowWorkerWarning();
+                SlowWorkerWarningShown = true;
+                float rate = DeliveriesPerMinute;
+                if (rate <= 2f) TriggerSlowWorkerWarning();
             }
 
             if (!CamerasActive)
@@ -929,7 +965,8 @@ namespace Gossnab
         }
 
         private void TriggerSlowWorkerWarning()
-        {            SlowWorkerWarningShown = true;
+        {
+            SlowWorkerWarningShown = true;
             CamerasActive = true;
             if (World != null && World.SecurityCameras != null)
             {
@@ -938,11 +975,38 @@ namespace Gossnab
             if (UI != null)
             {
                 UI.ShowEvent("КАМЕРЫ НА СКЛАДЕ",
-                    "Начальнику не нравится, что вы прохлаждаетесь: за 10 минут смены отправлено всего " +
-                    Mathf.Max(0, Delivered) + " посылок. Он поставил по всему складу камеры и теперь следит за каждым вашим шагом.\n\n" +
+                    "Через 5 минут смены начальник проверил темп: отправлено " +
+                    Mathf.Max(0, Delivered) + " посылок — это меньше 2 в минуту. " +
+                    "Он поставил по всему складу камеры и теперь следит за каждым шагом.\n\n" +
                     "Если стоите на месте, из зарплаты списывается " +
-                    Mathf.RoundToInt(IdlePenaltyPerSecond) + " ₽ за каждую секунду простоя.",
-                    "Понятно", new Color(1f, 0.38f, 0.34f), "warehouse", "security_camera");
+                    Mathf.RoundToInt(IdlePenaltyPerSecond) + " ₽ за каждую секунду простоя. " +
+                    "Держите темп выше 2 посылок в минуту — камеры снимут. Если снова опуститесь до 2 или ниже, они вернутся.",
+                    "Понятно", new Color(1f, 0.38f, 0.34f), "good_pace", "security_camera");
+            }
+        }
+
+        private void EnableIdlePenaltySilently()
+        {
+            CamerasActive = true;
+            if (World != null && World.SecurityCameras != null)
+            {
+                World.SecurityCameras.SetActive(true);
+            }
+            if (UI != null)
+            {
+                UI.ShowHint("Темп упал ниже 2 посылок в минуту: камеры снова включены.", 3f);
+            }
+        }
+
+        private void DisableIdlePenalty()
+        {
+            if (!CamerasActive) return;
+            CamerasActive = false;
+            _idleSeconds = 0f;
+            _idleNoticeShown = false;
+            if (World != null && World.SecurityCameras != null)
+            {
+                World.SecurityCameras.SetActive(false);
             }
         }
 
@@ -1003,6 +1067,11 @@ namespace Gossnab
 
         private void AfterDelivery()
         {
+            if (SlowWorkerWarningShown)
+            {
+                if (DeliveriesPerMinute > 2f) DisableIdlePenalty();
+                else if (!CamerasActive) EnableIdlePenaltySilently();
+            }
             if (SealedRacksActive)
             {
                 if (AreAllSealedRacksCounted() && Errors == _sealErrorsAtStart)
@@ -1047,6 +1116,7 @@ namespace Gossnab
 
         private void TickPvz(float dt)
         {
+            if (UI != null && UI.IsBlocking) return;
             if (!PvzActive || IsGameOver) return;
             if (PvzOrder != null)
             {
@@ -1091,9 +1161,7 @@ namespace Gossnab
             float duration;
             if (premiumCustomer)
             {
-                duration = PremiumOrder != null
-                    ? Mathf.Max(10f, PremiumOrder.TimeLeft)
-                    : PremiumOrderBase * OrderTimeScale;
+                duration = PremiumOrderBase * PremiumTimeMultiplier * OrderTimeScale;
             }
             else
             {
@@ -1111,6 +1179,7 @@ namespace Gossnab
                 RewardBase = 500
             };
             if (World != null && World.PvzCustomer != null) World.PvzCustomer.SetActive(true);
+            if (Audio != null) Audio.PlayPvzPackage(premiumCustomer);
             if (UI != null)
             {
                 UI.ShowHint("ПВЗ: клиент ждёт заказ #" + target.Info.Number +
@@ -1194,10 +1263,10 @@ namespace Gossnab
             if (UI != null)
             {
                 UI.ShowEvent("ПВЗ ОТКРЫТ",
-                    "Начальник решил, что складу мало работы, и открыл на первом этаже ПВЗ.\n\n" +
-                    "Клиенты будут приходить за посылками. Найдите нужный товар на складе и отнесите его к прилавку ПВЗ — так же, как на ленту. У каждого клиента свой таймер на 1:30.\n\n" +
-                    "Оплата идёт отдельно от конвейера. Если выбросить заказ клиента в мусор, штраф гарантирован — кроме ценных товаров. Контрабанда в ПВЗ тоже может привести к увольнению.",
-                    "Понятно", new Color(0.45f, 0.95f, 0.8f), "", "shop_pvz_camera");
+                    Loc.T("Начальник решил, что складу мало работы, и открыл на первом этаже ПВЗ.\n\n") +
+                    Loc.T("Клиенты будут приходить за посылками. Найдите нужный товар на складе и отнесите его к прилавку ПВЗ — так же, как на ленту. У каждого клиента свой таймер на 1:30.\n\n") +
+                    Loc.T("Оплата идёт отдельно от конвейера. Если выбросить заказ клиента в мусор, штраф гарантирован — кроме ценных товаров. Контрабанда в ПВЗ тоже может привести к увольнению."),
+                    "Понятно", new Color(0.45f, 0.95f, 0.8f), "pvz", "shop_pvz_camera");
             }
         }
 
@@ -1253,9 +1322,9 @@ namespace Gossnab
             if (UI != null)
             {
                 UI.ShowEvent("СИСТЕМА СКАНИРОВАНИЯ",
-                    "Начальник вводит новую систему: перед отправкой товар нужно сканировать. Купите кольцо-сканер в магазине и нажимайте ПКМ с посылкой в руках.\n\n" +
-                    "Если положить неотсканированный товар на ленту, спишут половину его стоимости и засчитают ошибку.\n\n" +
-                    "После покупки кольца в магазине появится авто-кольцо за 6000 ₽ — оно сканирует товар само, когда вы берёте его в руки.",
+                    Loc.T("Начальник вводит новую систему: перед отправкой товар нужно сканировать. Купите кольцо-сканер в магазине и нажимайте ПКМ с посылкой в руках.\n\n") +
+                    Loc.T("Если положить неотсканированный товар на ленту, спишут половину его стоимости и засчитают ошибку.\n\n") +
+                    Loc.T("После покупки кольца в магазине появится авто-кольцо за 6000 ₽ — оно сканирует товар само, когда вы берёте его в руки."),
                     "Понятно", new Color(0.4f, 0.9f, 1f), "", "shop_scanner");
             }
         }
@@ -1295,9 +1364,9 @@ namespace Gossnab
             if (UI != null)
             {
                 UI.ShowEvent("ОПЕЧАТАННЫЕ СТЕЛЛАЖИ",
-                    "На складе пропадает товар. Начальник опечатал стеллажи: " + list + ".\n\n" +
-                    "С них нельзя брать товар, пока вы не пересчитаете всё содержимое. Подойдите к каждому товару на этих стеллажах и нажмите ЛКМ, чтобы пересчитать его.\n\n" +
-                    "После пересчёта отработайте 10 товаров без ошибок и штрафов, чтобы снять печати. Если ошибётесь — хватит 5 чистых доставок. Из погрузчика пересчитывать нельзя.",
+                    Loc.T("На складе пропадает товар. Начальник опечатал стеллажи: ") + list + ".\n\n" +
+                    Loc.T("С них нельзя брать товар, пока вы не пересчитаете всё содержимое. Подойдите к каждому товару на этих стеллажах и нажмите ЛКМ, чтобы пересчитать его.\n\n") +
+                    Loc.T("После пересчёта отработайте 10 товаров без ошибок и штрафов, чтобы снять печати. Если ошибётесь — хватит 5 чистых доставок. Из погрузчика пересчитывать нельзя."),
                     "Понятно", new Color(1f, 0.72f, 0.3f), "", "security_camera");
             }
         }
@@ -1305,23 +1374,37 @@ namespace Gossnab
         private void TriggerPhoneConfiscationEvent()
         {
             bool hadPhone = HasPhone;
+            bool hadTablet = HasTablet;
             HasPhone = false;
+            HasTablet = false;
+            ApplyConfiscatedTechPrices();
+            if (UI != null)
+            {
+                string body = (hadPhone || hadTablet)
+                    ? Loc.T("Начальнику не понравилась несанкционированная техника. Телефон и планшет конфискованы.\n\n") +
+                      Loc.T("В магазине теперь продаются только корпоративные версии по 4500 ₽. Телефон снова даёт +30% времени на премиум-заказы, планшет — +25% времени на основной заказ. Купить их нужно заново.")
+                    : Loc.T("Начальник заменил несанкционированную технику в магазине на корпоративную.\n\n") +
+                      Loc.T("Корпоративный телефон стоит 4500 ₽ и даёт +30% времени на премиум-заказы. Корпоративный планшет тоже стоит 4500 ₽ и даёт +25% времени на основной заказ.");
+                UI.ShowEvent("НЕСАНКЦИОННАЯ ТЕХНИКА", body,
+                    "Понятно", new Color(1f, 0.45f, 0.35f), "warehouse", "shop_phone");
+            }
+        }
+
+        private void ApplyConfiscatedTechPrices()
+        {
             var phone = FindShopItem("phone");
             if (phone != null)
             {
                 phone.Name = "Корпоративный телефон";
-                phone.Description = "Санкционированная техника. Увеличивает время на премиум-заказ на 30%.";
+                phone.Description = "Санкционированная техника. Даёт +30% времени на премиум-заказ и премиум-клиента ПВЗ.";
                 phone.Price = 4500;
             }
-            if (UI != null)
+            var tablet = FindShopItem("tablet");
+            if (tablet != null)
             {
-                string body = hadPhone
-                    ? "Начальнику не понравилось, что вы пользуетесь несанкционированным телефоном. Телефон конфискован.\n\n" +
-                      "В магазине теперь продаётся только корпоративный телефон за 4500 ₽ — он снова даёт +30% времени на премиум-заказы."
-                    : "Начальник заметил, что в магазине продаётся несанкционированный телефон. Старую модель заменили корпоративной за 4500 ₽.\n\n" +
-                      "Корпоративный телефон даёт +30% времени на премиум-заказы.";
-                UI.ShowEvent("КОНФИСКАЦИЯ ТЕЛЕФОНА", body,
-                    "Понятно", new Color(1f, 0.45f, 0.35f), "trait_premium", "shop_phone");
+                tablet.Name = "Корпоративный планшет";
+                tablet.Description = "Санкционированная техника. Показывает заказ заранее и даёт +25% времени на основной заказ.";
+                tablet.Price = 4500;
             }
         }
 
@@ -1343,8 +1426,8 @@ namespace Gossnab
             if (UI != null)
             {
                 UI.ShowEvent("ГРЫЖА",
-                    "От тяжёлой работы у вас разболелась спина: скорость передвижения и максимальная стамина уменьшены вдвое.\n\n" +
-                    "Начальник не отпускает вас просто так. Накопите 1500 ₽ и оформите отгул в магазине, чтобы вылечиться.",
+                    Loc.T("От тяжёлой работы у вас разболелась спина: скорость передвижения снижена на 25%, а максимальная стамина уменьшена вдвое.\n\n") +
+                    Loc.T("Начальник не отпускает вас просто так. Накопите 1500 ₽ и оформите отгул в магазине, чтобы вылечиться."),
                     "Понятно", new Color(1f, 0.55f, 0.3f), "", "shop_treatment");
             }
         }
@@ -1357,7 +1440,7 @@ namespace Gossnab
             {
                 UI.ShowEvent("КОЛЮ УВОЛИЛИ",
                     "Начальник считает, что в штате слишком много сотрудников. Коля уволен навсегда: попросить его о помощи больше нельзя до конца смены.",
-                    "Понятно", new Color(1f, 0.4f, 0.35f), "warehouse", "shop_colleague");
+                    "Понятно", new Color(1f, 0.4f, 0.35f), "koly", "shop_colleague");
             }
         }
 
@@ -1365,7 +1448,9 @@ namespace Gossnab
         {
             if (IsGameOver || package == null || impact < 3.2f) return;
             if (package.Info.Trait != CargoTrait.Premium) return;
-            if (PremiumOrder == null || PremiumOrder.Target != package) return;
+            bool premiumOrderTarget = PremiumOrder != null && PremiumOrder.Target == package;
+            bool premiumPvzTarget = PvzOrder != null && PvzOrder.IsPremium && PvzOrder.Target == package;
+            if (!premiumOrderTarget && !premiumPvzTarget) return;
             if (!BossComplaintsEnabled)
             {
                 package.DamageFragileVisual();
@@ -1382,7 +1467,7 @@ namespace Gossnab
             {
                 if (UI != null)
                 {
-                    UI.ShowToast("Осторожнее с премиум-заказами: груз помят.", new Color(1f, 0.72f, 0.32f), 4f);
+                    UI.ShowToast("Осторожнее с премиум-грузами: товар помят.", new Color(1f, 0.72f, 0.32f), 4f);
                 }
                 return;
             }
@@ -1395,9 +1480,9 @@ namespace Gossnab
                 if (UI != null)
                 {
                     UI.ShowEvent("ЖАЛОБА НА ПРЕМИУМ",
-                        "Вашему начальнику не нравится, как вы обращаетесь с премиум-товарами: на вас уже приходят жалобы. " +
-                        "Теперь нужно быть в два раза аккуратнее.\n\n" +
-                        "За каждый помятый премиум-заказ с зарплаты будет списываться двойная оплата товара.",
+                        Loc.T("Вашему начальнику не нравится, как вы обращаетесь с премиум-товарами: на вас уже приходят жалобы. ") +
+                        Loc.T("Теперь нужно быть в два раза аккуратнее.\n\n") +
+                        Loc.T("За каждый следующий помятый премиум-заказ или премиум-заказ клиента ПВЗ с зарплаты будет списываться 1 000 ₽."),
                         "Понятно", new Color(1f, 0.55f, 0.25f), "trait_premium", "trait_premium");
                 }
                 return;
@@ -1418,7 +1503,9 @@ namespace Gossnab
         }
 
         private void TickOrders(float dt)
-        {            if (NormalOrder != null)
+        {
+            if (UI != null && UI.IsBlocking) return;
+            if (NormalOrder != null)
             {
                 NormalOrder.TimeLeft -= dt;
                 if (NormalOrder.TimeLeft <= 0f)
@@ -1429,7 +1516,8 @@ namespace Gossnab
 
             if (PremiumOrder != null)
             {
-                PremiumOrder.TimeLeft -= dt;
+                bool premiumPaused = PvzOrder != null && PvzOrder.IsPremium;
+                if (!premiumPaused) PremiumOrder.TimeLeft -= dt;
                 if (PremiumOrder.TimeLeft <= 0f)
                 {
                     TimeoutPremiumOrder();
@@ -1439,6 +1527,7 @@ namespace Gossnab
 
         private void TickPremiumSchedule(float dt)
         {
+            if (UI != null && UI.IsBlocking) return;
             if (PremiumOrder != null || Delivered < 1 || TutorialShopPending) return;
 
             if (!_premiumScheduleStarted)
@@ -1471,7 +1560,7 @@ namespace Gossnab
             }
             if (candidates.Count == 0)
             {
-                _nextNormalDelay = 2f;
+                _nextNormalDelay = NextNormalOrderDelay();
                 return;
             }
 
@@ -1480,7 +1569,9 @@ namespace Gossnab
             {
                 for (int i = 0; i < candidates.Count; i++)
                 {
-                    if (candidates[i].Info.Section == PackageSection.Medium && candidates[i].Info.Trait == CargoTrait.Normal)
+                    if (candidates[i].Info.Section == PackageSection.Medium &&
+                        candidates[i].Info.Trait == CargoTrait.Normal &&
+                        !candidates[i].Info.HasSecondaryTrait)
                     {
                         selected = candidates[i];
                         break;
@@ -1496,7 +1587,7 @@ namespace Gossnab
             {
                 Target = selected,
                 IsPremium = false,
-                Duration = Mathf.Max(46f, NormalOrderBase - Delivered * 0.32f) * OrderTimeScale,
+                Duration = Mathf.Max(46f, NormalOrderBase - Delivered * 0.32f) * OrderTimeScale * NormalTimeMultiplier,
                 TimeLeft = 0f,
                 StartedAt = Time.time
             };
@@ -1527,9 +1618,19 @@ namespace Gossnab
             return Random.Range(48f, 80f) * PremiumDelayMultiplier;
         }
 
+        private float NextNormalOrderDelay()
+        {
+            return Random.Range(1f, 5f);
+        }
+
         private void TriggerPremiumOrder()
         {
             if (IsGameOver || PremiumOrder != null) return;
+            if (PvzOrder != null && PvzOrder.IsPremium)
+            {
+                _nextPremiumDelay = 5f;
+                return;
+            }
 
             Package target = null;
             var premiumCandidates = new List<Package>();
@@ -1581,7 +1682,7 @@ namespace Gossnab
             if (NormalOrder == null) return;
             var target = NormalOrder.Target;
             NormalOrder = null;
-            _nextNormalDelay = 2.2f;
+            _nextNormalDelay = NextNormalOrderDelay();
             AddMistake("Заказ просрочен", 130);
             if (TutorialOnce("timeout"))
             {
@@ -1652,6 +1753,18 @@ namespace Gossnab
                 return;
             }
 
+            if (PvzOrder != null && PvzOrder.Target != null &&
+                (package == PvzOrder.Target || package.Info.Number == PvzOrder.Target.Info.Number))
+            {
+                // The customer's order went onto the belt: the customer leaves and
+                // only one mistake is counted, with no payout for this package.
+                PvzOrder = null;
+                _nextPvzDelay = PvzInterval();
+                if (World != null && World.PvzCustomer != null) World.PvzCustomer.SetActive(false);
+                AddMistake("Заказ клиента ПВЗ ушёл на ленту", 0);
+                return;
+            }
+
             // Wrong item.
             AddMistake("Не та посылка", 120);
             if (TutorialOnce("wrong_package"))
@@ -1666,7 +1779,7 @@ namespace Gossnab
         {
             var order = NormalOrder;
             NormalOrder = null;
-            _nextNormalDelay = 2.4f;
+            _nextNormalDelay = NextNormalOrderDelay();
 
             int reward = CalculateNormalReward(order, package);
             Money += reward;
@@ -1681,7 +1794,7 @@ namespace Gossnab
             if (Delivered == 1)
             {
                 TutorialShopPending = true;
-                _shopTutorialDeadline = Time.time + 60f;
+                _shopTutorialDeadline = _gameplayTime + 60f;
                 if (World.ShopMarker != null) World.ShopMarker.SetVisible(true);
                 UI.ShowHint("Первая доставка оплачена! Загляните в магазин — на зарплату можно купить снаряжение.", 0f);
             }
@@ -1798,7 +1911,7 @@ namespace Gossnab
                 if (NormalOrder != null && NormalOrder.Target == package)
                 {
                     NormalOrder = null;
-                    _nextNormalDelay = 2f;
+                    _nextNormalDelay = NextNormalOrderDelay();
                 }
                 if (PremiumOrder != null && PremiumOrder.Target == package)
                 {
@@ -1838,11 +1951,30 @@ namespace Gossnab
             return ScannerSystemActive && package != null && !package.IsScanned;
         }
 
+        public bool IsScannerTarget(Package package)
+        {
+            if (package == null) return false;
+            return (NormalOrder != null && NormalOrder.Target == package) ||
+                   (PremiumOrder != null && PremiumOrder.Target == package) ||
+                   (PvzOrder != null && PvzOrder.Target == package);
+        }
+
         public void ScanPackage(Package package)
         {
             if (package == null || !ScannerSystemActive || package.IsScanned) return;
             if (!ScannerOwned && !AutoScannerOwned) return;
+            if (!IsScannerTarget(package))
+            {
+                if (Audio != null) Audio.PlayPenalty();
+                if (UI != null)
+                {
+                    UI.ShowToast("Неверная посылка. Сканируйте товар из активного заказа.",
+                        new Color(1f, 0.4f, 0.38f), 3f);
+                }
+                return;
+            }
             package.MarkScanned();
+            if (Audio != null) Audio.PlayScan();
             if (UI != null) UI.ShowToast("Товар отсканирован", new Color(0.4f, 0.95f, 1f), 2f);
         }
 
@@ -1864,6 +1996,10 @@ namespace Gossnab
             if (!NeedsScan(package)) return;
             int penalty = Mathf.RoundToInt(EstimatePackageValue(package) * 0.5f);
             AddMistake("Товар не отсканирован", penalty);
+            if (UI != null)
+            {
+                UI.ShowHint("Товар был не отсканирован: списан штраф и засчитана ошибка.", 4f);
+            }
         }
 
         public bool DisposePackage(Package package)
@@ -1878,9 +2014,19 @@ namespace Gossnab
             if (PvzOrder != null && package == PvzOrder.Target)
             {
                 bool pvzValuable = package.Info.HasTrait(CargoTrait.Valuable);
+                bool pvzContraband = package.Info.HasTrait(CargoTrait.Contraband);
                 PvzOrder = null;
                 _nextPvzDelay = PvzInterval();
                 if (World != null && World.PvzCustomer != null) World.PvzCustomer.SetActive(false);
+                if (pvzContraband)
+                {
+                    if (Audio != null) Audio.PlayShopBuy();
+                    UI.ShowToast("Контрабанда утилизирована. Денег за это не дают.",
+                        new Color(0.8f, 0.86f, 0.62f), 4f);
+                    ReleaseSlot(package);
+                    RemovePackage(package, true);
+                    return true;
+                }
                 if (!pvzValuable)
                 {
                     AddMistake("Заказ клиента ПВЗ выброшен", 500);
@@ -1895,7 +2041,7 @@ namespace Gossnab
             if (wasTarget)
             {
                 NormalOrder = null;
-                _nextNormalDelay = 1.5f;
+                _nextNormalDelay = NextNormalOrderDelay();
                 UI.ShowHint("Заказ утилизирован. Скоро поступит новый.", 4f);
             }
 
@@ -2051,7 +2197,8 @@ namespace Gossnab
             EquipmentObjects.Clear();
             if (World.ShopMarker != null) World.ShopMarker.SetVisible(false);
             if (Audio != null) Audio.PlayLoseMusic();
-            UI.ShowEnd(false, "ВАС УВОЛИЛИ", reason + "\n\nРабочий инвентарь изъят. Смена окончена.");
+            UI.ShowEnd(false, Loc.T("ВАС УВОЛИЛИ"),
+                Loc.T(reason) + "\n\n" + Loc.T("Рабочий инвентарь изъят. Смена окончена."));
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -2063,8 +2210,9 @@ namespace Gossnab
             IsGameOver = true;
             Won = true;
             if (Audio != null) Audio.PlayWinMusic();
-            UI.ShowEnd(true, "БОСС СКЛАДА",
-                TargetDeliveries + " посылок отправлены. Вы выжили на этой смене и стали боссом склада Ozan.\n\nТеперь конвейер работает на вас.");
+            UI.ShowEnd(true, Loc.T("БОСС СКЛАДА"),
+                TargetDeliveries + " " +
+                Loc.T("посылок отправлены. Вы выжили на этой смене и стали боссом склада Ozan.\n\nТеперь конвейер работает на вас."));
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -2089,7 +2237,7 @@ namespace Gossnab
         public void OpenShop()
         {
             if (IsGameOver) return;
-            if (Audio != null) Audio.PlayUiClick();
+            if (Audio != null) Audio.PlayShopOpen();
             if (TutorialShopPending)
             {
                 TutorialShopPending = false;
@@ -2123,6 +2271,7 @@ namespace Gossnab
                 case "cap": return HasCap;
                 case "detector": return HasDetector;
                 case "phone": return HasPhone;
+                case "tablet": return HasTablet;
                 default: return false;
             }
         }
@@ -2137,7 +2286,7 @@ namespace Gossnab
             {
                 return item.Price;
             }
-            if (item.Id == "phone" && item.Price >= 4500) return item.Price;
+            if ((item.Id == "phone" || item.Id == "tablet") && item.Price >= 4500) return item.Price;
             if (CurrentDifficulty == Difficulty.Hard)
             {
                 return Mathf.RoundToInt(item.Price * ShopPriceMultiplier);
@@ -2244,24 +2393,49 @@ namespace Gossnab
                     break;
                 case "phone":
                     HasPhone = true;
+                    if (PremiumOrder != null)
+                    {
+                        PremiumOrder.Duration *= 1.3f;
+                        PremiumOrder.TimeLeft *= 1.3f;
+                    }
+                    if (PvzOrder != null && PvzOrder.IsPremium)
+                    {
+                        PvzOrder.Duration *= 1.3f;
+                        PvzOrder.TimeLeft *= 1.3f;
+                    }
+                    break;
+                case "tablet":
+                    HasTablet = true;
+                    if (NormalOrder != null)
+                    {
+                        NormalOrder.Duration *= 1.25f;
+                        NormalOrder.TimeLeft *= 1.25f;
+                    }
                     break;
             }
 
-            ShowPurchaseTutorial(id);
             SaveGame();
+            if (Audio != null) Audio.PlayShopBuy();
             return true;
         }
 
-        private void ShowPurchaseTutorial(string id)
+        public bool GetShopDetails(string id, out string title, out string body,
+            out string imageKey, out string iconKey, out Color accent)
         {
-            if (UI == null) return;
-            if (!_tutorials.Add("buy_" + id)) return;
-            if (!ModalTutorialsEnabled) return;
-            string title;
-            string body;
-            string imageKey;
-            string iconKey;
-            Color accent;
+            title = "";
+            body = "";
+            imageKey = "";
+            iconKey = "";
+            accent = Color.white;
+            var current = FindShopItem(id);
+            if (current != null && current.Name.StartsWith("Корпоративный"))
+            {
+                title = current.Name.ToUpperInvariant();
+                body = current.Description;
+                iconKey = IconFactory.ShopKey(id);
+                accent = current.Accent;
+                return true;
+            }
             switch (id)
             {
                 case "forklift_upgrade":
@@ -2280,7 +2454,7 @@ namespace Gossnab
                     break;
                 case "journal":
                     title = "ЖУРНАЛ СМЕНЫ";
-                    body = "Теперь на TAB открывается справочник: значки, проценты, штрафы и услуги. Информации о конкретном товаре в нём больше нет.";
+                    body = "Теперь на TAB открывается справочник: расшифровка значков, скрытые проценты, риски и правила смены.";
                     imageKey = "";
                     iconKey = "shop_journal";
                     accent = new Color(0.75f, 0.65f, 0.4f);
@@ -2336,7 +2510,7 @@ namespace Gossnab
                     break;
                 case "rohlja":
                     title = "РОХЛЯ";
-                    body = "Рохля теперь стоит у магазина. Подойдите к ней и нажмите E, чтобы взять управление. Она нужна для крупногабаритных посылок.";
+                    body = "Рохля теперь стоит у магазина. Подойдите к ней и нажмите E, чтобы взять управление. Она нужна для тяжёлых и крупногабаритных посылок.";
                     imageKey = "rohlja";
                     iconKey = "shop_rohlja";
                     accent = new Color(0.35f, 0.8f, 1f);
@@ -2392,14 +2566,35 @@ namespace Gossnab
                     break;
                 case "phone":
                     title = "ТЕЛЕФОН";
-                    body = "Телефон заряжен. Время на премиум-заказ увеличено на 30%.";
+                    body = "Телефон заряжен. Время на премиум-заказ и премиум-клиента ПВЗ увеличено на 30%.";
                     imageKey = "trait_premium";
                     iconKey = "shop_phone";
                     accent = new Color(0.55f, 1f, 0.92f);
                     break;
+                case "tablet":
+                    title = "ПЛАНШЕТ";
+                    body = "Планшет с приложением склада. Заказ виден раньше, чем появляется на карточке, поэтому на основной заказ даётся на 25% больше времени.";
+                    imageKey = "";
+                    iconKey = "shop_tablet";
+                    accent = new Color(0.75f, 0.85f, 1f);
+                    break;
                 default:
-                    return;
+                    return false;
             }
+            return true;
+        }
+
+        private void ShowPurchaseTutorial(string id)
+        {
+            if (UI == null) return;
+            if (!_tutorials.Add("buy_" + id)) return;
+            if (!ModalTutorialsEnabled) return;
+            string title;
+            string body;
+            string imageKey;
+            string iconKey;
+            Color accent;
+            if (!GetShopDetails(id, out title, out body, out imageKey, out iconKey, out accent)) return;
             UI.ShowEvent(title, body, "Понятно", accent, imageKey, iconKey);
         }
 
@@ -2490,10 +2685,11 @@ namespace Gossnab
             else
             {
                 NormalOrder = null;
-                _nextNormalDelay = 0.8f;
+                _nextNormalDelay = 5f;
             }
 
             Colleague.Run(target, handledOrder);
+            _nextNormalDelay = 5f;
             UI.ShowToast("Коля проснулся и пошёл за заказом. Следующий заказ уже ищется.",
                 new Color(0.8f, 0.7f, 1f), 4f);
             SaveGame();
@@ -2556,7 +2752,7 @@ namespace Gossnab
             if (Delivered == 1)
             {
                 TutorialShopPending = true;
-                _shopTutorialDeadline = Time.time + 60f;
+                _shopTutorialDeadline = _gameplayTime + 60f;
                 if (World.ShopMarker != null) World.ShopMarker.SetVisible(true);
                 UI.ShowHint("Первая доставка оплачена! Загляните в магазин.", 0f);
             }
@@ -2665,20 +2861,48 @@ namespace Gossnab
 
         private void SpawnInitialPackages()
         {
+            bool plainAssigned = false;
             for (int i = 0; i < _allSlots.Count; i++)
             {
                 var slot = _allSlots[i];
                 if (slot.Occupied) continue;
-                var info = CreateRandomInfo(slot);
+                PackageInfo info;
+                if (!plainAssigned && slot.Section == PackageSection.Medium)
+                {
+                    info = CreatePlainFirstOrderInfo(slot);
+                    plainAssigned = true;
+                }
+                else
+                {
+                    info = CreateRandomInfo(slot);
+                }
                 SpawnPackage(slot, info);
             }
+        }
+
+        private PackageInfo CreatePlainFirstOrderInfo(WarehouseSlot slot)
+        {
+            return new PackageInfo
+            {
+                Number = NextPackageNumber(),
+                RackCode = slot.RackCode,
+                Section = PackageSection.Medium,
+                Trait = CargoTrait.Normal,
+                SecondaryTrait = CargoTrait.Normal,
+                Content = "Книги",
+                Weight = Random.Range(8f, 14f)
+            };
         }
 
         private Package SpawnPackage(WarehouseSlot slot, PackageInfo info)
         {
             if (slot == null) return null;
             slot.Occupied = true;
-            Vector3 basePos = slot.Position;
+            float packageHeight = info.Section == PackageSection.Oversized ? 1.15f :
+                info.Section == PackageSection.Small ? 0.55f :
+                info.Section == PackageSection.Premium ? 0.78f : 0.82f;
+            Vector3 basePos = slot.Position +
+                              Vector3.up * ((packageHeight - 0.82f) * 0.5f + 0.04f);
             var package = Package.Create(this, info, basePos, slot.Rotation, PackageRoot);
             package.Slot = slot;
             ActivePackages.Add(package);
@@ -2816,6 +3040,8 @@ namespace Gossnab
             if (primary == CargoTrait.Premium || secondary == CargoTrait.Premium) return true;
             if ((primary == CargoTrait.Valuable && secondary == CargoTrait.Contraband) ||
                 (primary == CargoTrait.Contraband && secondary == CargoTrait.Valuable)) return true;
+            if ((primary == CargoTrait.Glass && secondary == CargoTrait.Fragile) ||
+                (primary == CargoTrait.Fragile && secondary == CargoTrait.Glass)) return true;
             return false;
         }
 
@@ -2913,7 +3139,11 @@ namespace Gossnab
             HasCap = true;
             HasDetector = true;
             HasPhone = true;
+            HasTablet = true;
+            HasJournal = true;
             HasSneakers = true;
+            HasForkliftUpgrade = true;
+            HasKolyUpgrade = true;
             Pills += 5;
             HasEnergyDrink = true;
             Stamina = StaminaMax;
@@ -3032,6 +3262,11 @@ namespace Gossnab
             {
                 World.SecurityCameras.SetActive(true);
             }
+        }
+
+        public void DebugRemoveCameras()
+        {
+            DisableIdlePenalty();
         }
 
         public void DebugTriggerHardcoreEvent(int index)

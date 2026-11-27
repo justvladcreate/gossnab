@@ -69,9 +69,9 @@ namespace Gossnab
             int desired = EffectivePhase();
             if (desired != _activePhase)
             {
+                // Let the current track finish; the next one will be picked from
+                // the new playlist when the source stops.
                 _activePhase = desired;
-                PlayNextGameplayTrack();
-                return;
             }
             if (!_musicSource.isPlaying)
             {
@@ -235,6 +235,13 @@ namespace Gossnab
             if (clip != null) _sfxSource.PlayOneShot(clip, SfxVolume * 0.9f);
         }
 
+        public void PlayPvzPackage(bool premium)
+        {
+            if (_library == null || _sfxSource == null) return;
+            AudioClip clip = premium ? _library.newPremiumPackage : _library.newPvzPackage;
+            if (clip != null) _sfxSource.PlayOneShot(clip, SfxVolume * 0.9f);
+        }
+
         public void StopSleepAmbience()
         {
             if (_sleepSource != null) _sleepSource.Stop();
@@ -258,6 +265,14 @@ namespace Gossnab
             if (_library != null && _library.shopBuy != null)
             {
                 _sfxSource.PlayOneShot(_library.shopBuy, SfxVolume * 0.9f);
+            }
+        }
+
+        public void PlayScan()
+        {
+            if (_library != null && _library.scan != null)
+            {
+                _sfxSource.PlayOneShot(_library.scan, SfxVolume * 0.9f);
             }
         }
 
